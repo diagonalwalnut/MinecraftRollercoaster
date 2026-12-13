@@ -1,0 +1,31 @@
+{
+  "format_version": [
+    1,
+    1,
+    0
+  ],
+  "rc:track": {
+    "sound": "metal"
+  },
+  "rc:up": {
+    "sound": "metal"
+  },
+  "rc:down": {
+    "sound": "metal"
+  },
+  "rc:booster": {
+    "sound": "metal"
+  },
+  "rc:station": {
+    "sound": "stone"
+  },
+  "rc:rail": {
+    "sound": "metal"
+  },
+  "rc:rail_slope": {
+    "sound": "metal"
+  },
+  "rc:support": {
+    "sound": "metal"
+  }
+}

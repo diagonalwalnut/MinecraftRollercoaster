@@ -1,0 +1,14 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "rc:cart",
+      "materials": { "default": "entity_alphatest" },
+      "textures": { "default": "textures/entity/rc_cart" },
+      "geometry": { "default": "geometry.rc_cart" },
+      "animations": { "pitch": "animation.rc_cart.pitch" },
+      "scripts": { "animate": ["pitch"] },
+      "render_controllers": ["controller.render.default"]
+    }
+  }
+}

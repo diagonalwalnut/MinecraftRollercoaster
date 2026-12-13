@@ -1,0 +1,11 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.rc_cart.pitch": {
+      "loop": true,
+      "bones": {
+        "body": { "rotation": ["q.property('rc:pitch')", 0, 0] }
+      }
+    }
+  }
+}

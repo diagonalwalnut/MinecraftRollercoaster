@@ -1,0 +1,66 @@
+name: Release
+
+# On every merge to main, publish a GitHub Release for the version in VERSION
+# (skipped if that version was already released). The fixed-name asset
+# RollerCoasters.mcaddon makes this link always serve the newest build:
+# https://github.com/diagonalwalnut/MinecraftRollercoaster/releases/latest/download/RollerCoasters.mcaddon
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" > /dev/null 2>&1; then
+            echo "Release ${{ steps.v.outputs.tag }} already exists; bump VERSION to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          npm ci
+          npm test
+          npm run package
+          cp "dist/RollerCoasters_${{ steps.v.outputs.tag }}.mcaddon" dist/RollerCoasters.mcaddon
+          ls -l dist
+
+      - name: Publish release
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" dist/* \
+            --target "${{ github.sha }}" \
+            --title "Roller Coasters ${{ steps.v.outputs.tag }}" \
+            --generate-notes \
+            --latest

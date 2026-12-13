@@ -1,0 +1,587 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:block": {
+    "description": {
+      "identifier": "rc:track",
+      "menu_category": {
+        "category": "construction"
+      },
+      "states": {
+        "rc:color": {
+          "values": {
+            "min": 0,
+            "max": 15
+          }
+        },
+        "rc:lit": [
+          false,
+          true
+        ],
+        "rc:complete": [
+          false,
+          true
+        ]
+      }
+    },
+    "components": {
+      "minecraft:geometry": "geometry.rc_plate",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "rc_side_dark",
+          "render_method": "opaque"
+        },
+        "up": {
+          "texture": "rc_track_dark",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:collision_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          4,
+          16
+        ]
+      },
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          4,
+          16
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 0.2
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 3
+      },
+      "minecraft:light_dampening": 0,
+      "minecraft:map_color": "#8a8a8a",
+      "minecraft:display_name": "tile.rc:track.name"
+    },
+    "permutations": [
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 0",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c0",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c0",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 0",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c0_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c0_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 1",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c1",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c1",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 1",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c1_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c1_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 2",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c2",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c2",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 2",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c2_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c2_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 3",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c3",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c3",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 3",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c3_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c3_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 4",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c4",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c4",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 4",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c4_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c4_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 5",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c5",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c5",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 5",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c5_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c5_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 6",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c6",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c6",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 6",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c6_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c6_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 7",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c7",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c7",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 7",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c7_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c7_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 8",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c8",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c8",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 8",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c8_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c8_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 9",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c9",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c9",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 9",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c9_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c9_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 10",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c10",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c10",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 10",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c10_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c10_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 11",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c11",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c11",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 11",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c11_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c11_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 12",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c12",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c12",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 12",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c12_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c12_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 13",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c13",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c13",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 13",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c13_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c13_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 14",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c14",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c14",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 14",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c14_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c14_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == 15",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c15",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c15",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 3
+        }
+      },
+      {
+        "condition": "q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == 15",
+        "components": {
+          "minecraft:material_instances": {
+            "*": {
+              "texture": "rc_side_c15_glow",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "rc_track_c15_glow",
+              "render_method": "opaque"
+            }
+          },
+          "minecraft:light_emission": 12
+        }
+      }
+    ]
+  }
+}

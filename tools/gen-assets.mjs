@@ -1,0 +1,479 @@
+// Generates block definitions, textures and texture atlases for the packs.
+// Run with `npm run gen`. Output is committed so the packs work without running this.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Canvas } from "./png.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const BP = join(ROOT, "packs/RollerCoasterBP");
+const RP = join(ROOT, "packs/RollerCoasterRP");
+const BLOCK_FORMAT = "1.21.60";
+
+const write = (path, data) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, typeof data === "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data, null, 2) + "\n");
+};
+
+// Segment colours, most distinct first. Index = rc:color state.
+const COLORS = [
+  ["red", 0xb02e26],
+  ["orange", 0xf9801d],
+  ["yellow", 0xfed83d],
+  ["lime", 0x80c71f],
+  ["cyan", 0x169c9c],
+  ["light_blue", 0x3ab3da],
+  ["blue", 0x3c44aa],
+  ["purple", 0x8932b8],
+  ["magenta", 0xc74ebd],
+  ["pink", 0xf38baa],
+  ["green", 0x5e7c16],
+  ["brown", 0x835432],
+  ["white", 0xf9fffe],
+  ["light_gray", 0x9d9d97],
+  ["gray", 0x474f52],
+  ["black", 0x1d1d21],
+];
+
+const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const WHITE = [255, 255, 255];
+const BLACK = [0, 0, 0];
+const DARK = [70, 70, 74];
+
+// ---------- symbol masks (16x16) ----------
+const symbols = {
+  track: (x, y) => x === 4 || x === 11 || ((y % 4 === 1) && x >= 3 && x <= 12),
+  up: (x, y) => y >= 4 && y <= 11 && Math.abs(x - 7.5) <= (y - 3) * 0.6,
+  down: (x, y) => y >= 4 && y <= 11 && Math.abs(x - 7.5) <= (12 - y) * 0.6,
+  booster: (x, y) => {
+    // two chevrons pointing up
+    const c = (yy) => Math.abs(x - 7.5) <= 5 && Math.abs(yy - (8 - Math.abs(x - 7.5) * 0.8)) < 1.1;
+    return c(14 - y) || c(9 - y);
+  },
+};
+
+const textures = {}; // atlas name -> path (without extension)
+
+function saveTexture(name, canvas) {
+  const rel = `textures/blocks/rc/${name}`;
+  write(join(RP, rel + ".png"), canvas.png());
+  textures[name] = rel;
+}
+
+function groundTop(kind, look) {
+  const c = new Canvas(16, 16);
+  const mask = symbols[kind];
+  let bg, fg, border;
+  if (look.lit === false) {
+    bg = DARK;
+    fg = [100, 100, 106];
+    border = [50, 50, 54];
+  } else {
+    const base = rgb(COLORS[look.color][1]);
+    bg = look.glow ? mix(base, WHITE, 0.35) : base;
+    fg = look.color === 12 ? [40, 40, 40] : WHITE; // dark symbol on white
+    border = look.glow ? WHITE : mix(base, BLACK, 0.35);
+  }
+  c.fill(bg);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      if (x === 0 || y === 0 || x === 15 || y === 15) c.set(x, y, border);
+      else if (mask(x, y)) c.set(x, y, fg);
+    }
+  return c;
+}
+
+function groundSide(look) {
+  const c = new Canvas(16, 16);
+  if (look.lit === false) {
+    c.fill(DARK);
+    c.fill([50, 50, 54], 0, 0, 16, 1);
+  } else {
+    const base = rgb(COLORS[look.color][1]);
+    c.fill(look.glow ? mix(base, WHITE, 0.35) : mix(base, BLACK, 0.15));
+    c.fill(look.glow ? WHITE : mix(base, BLACK, 0.4), 0, 0, 16, 1);
+  }
+  return c;
+}
+
+// ---------- ground layout blocks ----------
+const GROUND = {
+  track: "Coaster Track",
+  up: "Coaster Up",
+  down: "Coaster Down",
+  booster: "Coaster Booster",
+};
+
+const plateGeometry = {
+  format_version: "1.12.0",
+  "minecraft:geometry": [
+    {
+      description: { identifier: "geometry.rc_plate", texture_width: 16, texture_height: 16 },
+      bones: [
+        {
+          name: "root",
+          pivot: [0, 0, 0],
+          cubes: [
+            {
+              origin: [-8, 0, -8],
+              size: [16, 4, 16],
+              uv: {
+                north: { uv: [0, 12], uv_size: [16, 4] },
+                south: { uv: [0, 12], uv_size: [16, 4] },
+                east: { uv: [0, 12], uv_size: [16, 4] },
+                west: { uv: [0, 12], uv_size: [16, 4] },
+                up: { uv: [16, 16], uv_size: [-16, -16] },
+                down: { uv: [0, 0], uv_size: [16, 16] },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+write(join(RP, "models/blocks/rc_plate.geo.json"), plateGeometry);
+
+for (let ci = 0; ci < COLORS.length; ci++) {
+  saveTexture(`side_c${ci}`, groundSide({ lit: true, color: ci }));
+  saveTexture(`side_c${ci}_glow`, groundSide({ lit: true, color: ci, glow: true }));
+}
+saveTexture("side_dark", groundSide({ lit: false }));
+
+const materials = (top, side, render = "opaque") => ({
+  "*": { texture: `rc_${side}`, render_method: render },
+  up: { texture: `rc_${top}`, render_method: render },
+});
+
+for (const [kind, title] of Object.entries(GROUND)) {
+  saveTexture(`${kind}_dark`, groundTop(kind, { lit: false }));
+  const permutations = [];
+  for (let ci = 0; ci < COLORS.length; ci++) {
+    saveTexture(`${kind}_c${ci}`, groundTop(kind, { lit: true, color: ci }));
+    saveTexture(`${kind}_c${ci}_glow`, groundTop(kind, { lit: true, color: ci, glow: true }));
+    permutations.push({
+      condition: `q.block_state('rc:lit') && !q.block_state('rc:complete') && q.block_state('rc:color') == ${ci}`,
+      components: {
+        "minecraft:material_instances": materials(`${kind}_c${ci}`, `side_c${ci}`),
+        "minecraft:light_emission": 3,
+      },
+    });
+    permutations.push({
+      condition: `q.block_state('rc:lit') && q.block_state('rc:complete') && q.block_state('rc:color') == ${ci}`,
+      components: {
+        "minecraft:material_instances": materials(`${kind}_c${ci}_glow`, `side_c${ci}_glow`),
+        "minecraft:light_emission": 12,
+      },
+    });
+  }
+  write(join(BP, `blocks/${kind}.json`), {
+    format_version: BLOCK_FORMAT,
+    "minecraft:block": {
+      description: {
+        identifier: `rc:${kind}`,
+        menu_category: { category: "construction" },
+        states: {
+          "rc:color": { values: { min: 0, max: 15 } },
+          "rc:lit": [false, true],
+          "rc:complete": [false, true],
+        },
+      },
+      components: {
+        "minecraft:geometry": "geometry.rc_plate",
+        "minecraft:material_instances": materials(`${kind}_dark`, "side_dark"),
+        "minecraft:collision_box": { origin: [-8, 0, -8], size: [16, 4, 16] },
+        "minecraft:selection_box": { origin: [-8, 0, -8], size: [16, 4, 16] },
+        "minecraft:destructible_by_mining": { seconds_to_destroy: 0.2 },
+        "minecraft:destructible_by_explosion": { explosion_resistance: 3 },
+        "minecraft:light_dampening": 0,
+        "minecraft:map_color": "#8a8a8a",
+        "minecraft:display_name": `tile.rc:${kind}.name`,
+      },
+      permutations,
+    },
+  });
+}
+
+// ---------- built track ----------
+const RAIL_GRAY = [160, 160, 168];
+const RAIL_GOLD = [250, 200, 40];
+const TIE = [110, 78, 45];
+const TIE_BOOST = [190, 40, 30];
+
+function railTexture(shape, boost) {
+  const c = new Canvas(16, 16);
+  const rail = boost ? RAIL_GOLD : RAIL_GRAY;
+  const tie = boost ? TIE_BOOST : TIE;
+  const straight = (along) => {
+    for (let a = 0; a < 16; a++)
+      for (let b = 0; b < 16; b++) {
+        const [x, y] = along === "ns" ? [b, a] : [a, b];
+        if (b === 2 || b === 13) c.set(x, y, rail);
+        else if (a % 4 === 1 && b >= 1 && b <= 14) c.set(x, y, tie);
+      }
+  };
+  if (shape === "ns" || shape === "ew") straight(shape);
+  else {
+    // Texture top = north, right = east. Arc centred on the corner between the two open sides.
+    const centre = { ne: [16, 0], es: [16, 16], sw: [0, 16], wn: [0, 0] }[shape];
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        const d = Math.hypot(x + 0.5 - centre[0], y + 0.5 - centre[1]);
+        if (Math.abs(d - 13.5) < 0.75 || Math.abs(d - 2.5) < 0.75) c.set(x, y, rail);
+        else if (d > 1.5 && d < 14.5) {
+          const ang = Math.atan2(y + 0.5 - centre[1], x + 0.5 - centre[0]);
+          const step = (Math.PI / 2) / 5;
+          if (Math.abs(((ang % step) + step) % step - step / 2) < 0.07) c.set(x, y, tie);
+        }
+      }
+  }
+  return c;
+}
+
+const railSide = new Canvas(16, 16);
+railSide.fill([90, 90, 96]);
+saveTexture("rail_side", railSide);
+
+const RAIL_SHAPES = ["ns", "ew", "ne", "es", "sw", "wn"];
+const railPerms = [];
+for (const shape of RAIL_SHAPES) {
+  for (const boost of [false, true]) {
+    const name = `rail_${shape}${boost ? "_boost" : ""}`;
+    saveTexture(name, railTexture(shape, boost));
+    railPerms.push({
+      condition: `q.block_state('rc:shape') == '${shape}' && ${boost ? "" : "!"}q.block_state('rc:booster')`,
+      components: {
+        "minecraft:material_instances": {
+          "*": { texture: "rc_rail_side", render_method: "alpha_test" },
+          up: { texture: `rc_${name}`, render_method: "alpha_test" },
+        },
+        ...(boost ? { "minecraft:light_emission": 7 } : {}),
+      },
+    });
+  }
+}
+
+write(join(RP, "models/blocks/rc_rail.geo.json"), {
+  format_version: "1.12.0",
+  "minecraft:geometry": [
+    {
+      description: { identifier: "geometry.rc_rail", texture_width: 16, texture_height: 16 },
+      bones: [
+        {
+          name: "root",
+          pivot: [0, 0, 0],
+          cubes: [
+            {
+              origin: [-8, 0, -8],
+              size: [16, 2, 16],
+              uv: {
+                north: { uv: [0, 14], uv_size: [16, 2] },
+                south: { uv: [0, 14], uv_size: [16, 2] },
+                east: { uv: [0, 14], uv_size: [16, 2] },
+                west: { uv: [0, 14], uv_size: [16, 2] },
+                up: { uv: [16, 16], uv_size: [-16, -16] },
+                down: { uv: [0, 0], uv_size: [16, 16] },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+const commonBuilt = {
+  "minecraft:destructible_by_mining": { seconds_to_destroy: 0.5 },
+  "minecraft:destructible_by_explosion": { explosion_resistance: 6 },
+  "minecraft:light_dampening": 0,
+  "minecraft:loot": "loot_tables/empty.json",
+};
+
+write(join(BP, "blocks/rail.json"), {
+  format_version: BLOCK_FORMAT,
+  "minecraft:block": {
+    description: {
+      identifier: "rc:rail",
+      menu_category: { category: "none" },
+      states: { "rc:shape": RAIL_SHAPES, "rc:booster": [false, true] },
+    },
+    components: {
+      "minecraft:geometry": "geometry.rc_rail",
+      "minecraft:material_instances": {
+        "*": { texture: "rc_rail_side", render_method: "alpha_test" },
+        up: { texture: "rc_rail_ns", render_method: "alpha_test" },
+      },
+      "minecraft:collision_box": { origin: [-8, 0, -8], size: [16, 2, 16] },
+      "minecraft:selection_box": { origin: [-8, 0, -8], size: [16, 2, 16] },
+      ...commonBuilt,
+    },
+    permutations: railPerms,
+  },
+});
+
+// Slopes: one tilted plate, rising toward rc:dir.
+const SLOPE_LEN = 22.63;
+const slopeGeo = (dir) => {
+  const alongZ = dir === "n" || dir === "s";
+  // Rising toward north (-z) means the north end goes up.
+  const angle = { n: 45, s: -45, e: 45, w: -45 }[dir];
+  return {
+    description: { identifier: `geometry.rc_slope_${dir}`, texture_width: 16, texture_height: 16 },
+    bones: [
+      {
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [
+          {
+            origin: alongZ ? [-8, 7, -SLOPE_LEN / 2] : [-SLOPE_LEN / 2, 7, -8],
+            size: alongZ ? [16, 2, SLOPE_LEN] : [SLOPE_LEN, 2, 16],
+            pivot: [0, 8, 0],
+            rotation: alongZ ? [angle, 0, 0] : [0, 0, angle],
+            uv: {
+              north: { uv: [0, 14], uv_size: [16, 2] },
+              south: { uv: [0, 14], uv_size: [16, 2] },
+              east: { uv: [0, 14], uv_size: [16, 2] },
+              west: { uv: [0, 14], uv_size: [16, 2] },
+              up: { uv: [16, 16], uv_size: [-16, -16] },
+              down: { uv: [0, 0], uv_size: [16, 16] },
+            },
+          },
+        ],
+      },
+    ],
+  };
+};
+write(join(RP, "models/blocks/rc_slope.geo.json"), {
+  format_version: "1.12.0",
+  "minecraft:geometry": ["n", "e", "s", "w"].map(slopeGeo),
+});
+
+write(join(BP, "blocks/rail_slope.json"), {
+  format_version: BLOCK_FORMAT,
+  "minecraft:block": {
+    description: {
+      identifier: "rc:rail_slope",
+      menu_category: { category: "none" },
+      states: { "rc:dir": ["n", "e", "s", "w"] },
+    },
+    components: {
+      "minecraft:geometry": "geometry.rc_slope_n",
+      "minecraft:material_instances": {
+        "*": { texture: "rc_rail_side", render_method: "alpha_test" },
+        up: { texture: "rc_rail_ns", render_method: "alpha_test" },
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": { origin: [-8, 0, -8], size: [16, 16, 16] },
+      ...commonBuilt,
+    },
+    permutations: ["n", "e", "s", "w"].map((d) => ({
+      condition: `q.block_state('rc:dir') == '${d}'`,
+      components: {
+        "minecraft:geometry": `geometry.rc_slope_${d}`,
+        "minecraft:material_instances": {
+          "*": { texture: "rc_rail_side", render_method: "alpha_test" },
+          up: { texture: d === "n" || d === "s" ? "rc_rail_ns" : "rc_rail_ew", render_method: "alpha_test" },
+        },
+      },
+    })),
+  },
+});
+
+// Support post
+const support = new Canvas(16, 16);
+support.fill([120, 120, 128]);
+for (let y = 0; y < 16; y += 4) support.fill([95, 95, 102], 0, y, 16, 1);
+saveTexture("support", support);
+write(join(RP, "models/blocks/rc_support.geo.json"), {
+  format_version: "1.12.0",
+  "minecraft:geometry": [
+    {
+      description: { identifier: "geometry.rc_support", texture_width: 16, texture_height: 16 },
+      bones: [{ name: "root", pivot: [0, 0, 0], cubes: [{ origin: [-2, 0, -2], size: [4, 16, 4], uv: [0, 0] }] }],
+    },
+  ],
+});
+write(join(BP, "blocks/support.json"), {
+  format_version: BLOCK_FORMAT,
+  "minecraft:block": {
+    description: { identifier: "rc:support", menu_category: { category: "none" } },
+    components: {
+      "minecraft:geometry": "geometry.rc_support",
+      "minecraft:material_instances": { "*": { texture: "rc_support", render_method: "opaque" } },
+      "minecraft:collision_box": { origin: [-2, 0, -2], size: [4, 16, 4] },
+      "minecraft:selection_box": { origin: [-2, 0, -2], size: [4, 16, 4] },
+      ...commonBuilt,
+    },
+  },
+});
+
+// Station
+const stationTop = new Canvas(16, 16);
+for (let y = 0; y < 16; y++)
+  for (let x = 0; x < 16; x++) stationTop.set(x, y, (x + y) % 8 < 4 ? [250, 200, 40] : [30, 30, 30]);
+stationTop.fill([235, 235, 235], 4, 4, 8, 8);
+// "S"
+for (const [x, y] of [[6,5],[7,5],[8,5],[9,5],[5,6],[6,7],[7,7],[8,7],[9,8],[9,9],[5,10],[6,10],[7,10],[8,10]]) stationTop.set(x, y, [176, 46, 38]);
+saveTexture("station_top", stationTop);
+const stationSide = new Canvas(16, 16);
+stationSide.fill([176, 46, 38]);
+stationSide.fill([235, 235, 235], 3, 3, 10, 6);
+stationSide.fill([60, 60, 70], 4, 4, 8, 4);
+stationSide.fill([250, 200, 40], 0, 14, 16, 2);
+saveTexture("station_side", stationSide);
+write(join(BP, "blocks/station.json"), {
+  format_version: BLOCK_FORMAT,
+  "minecraft:block": {
+    description: { identifier: "rc:station", menu_category: { category: "construction" } },
+    components: {
+      "minecraft:geometry": "minecraft:geometry.full_block",
+      "minecraft:material_instances": {
+        "*": { texture: "rc_station_side", render_method: "opaque" },
+        up: { texture: "rc_station_top", render_method: "opaque" },
+        down: { texture: "rc_station_side", render_method: "opaque" },
+      },
+      "minecraft:destructible_by_mining": { seconds_to_destroy: 0.5 },
+      "minecraft:destructible_by_explosion": { explosion_resistance: 6 },
+      "minecraft:light_emission": 6,
+      "minecraft:map_color": "#b02e26",
+      "minecraft:display_name": "tile.rc:station.name",
+    },
+  },
+});
+
+write(join(BP, "loot_tables/empty.json"), { pools: [] });
+
+// ---------- atlas ----------
+write(join(RP, "textures/terrain_texture.json"), {
+  resource_pack_name: "rollercoaster",
+  texture_name: "atlas.terrain",
+  padding: 8,
+  num_mip_levels: 4,
+  texture_data: Object.fromEntries(Object.entries(textures).map(([k, v]) => [`rc_${k}`, { textures: v }])),
+});
+
+write(
+  join(RP, "blocks.json"),
+  {
+    format_version: [1, 1, 0],
+    "rc:track": { sound: "metal" },
+    "rc:up": { sound: "metal" },
+    "rc:down": { sound: "metal" },
+    "rc:booster": { sound: "metal" },
+    "rc:station": { sound: "stone" },
+    "rc:rail": { sound: "metal" },
+    "rc:rail_slope": { sound: "metal" },
+    "rc:support": { sound: "metal" },
+  },
+);
+
+// ---------- cart texture ----------
+const cart = new Canvas(128, 64);
+cart.fill([176, 46, 38]);
+cart.fill([250, 200, 40], 0, 0, 128, 3);
+cart.fill([60, 60, 70], 0, 32, 128, 32);
+const ent = join(RP, "textures/entity/rc_cart.png");
+write(ent, cart.png());
+
+console.log(`Generated ${Object.keys(textures).length} block textures.`);

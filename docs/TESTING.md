@@ -1,0 +1,33 @@
+# In-game test list (Phase 1)
+
+Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or the Build workflow's artifact on GitHub), then create a **Creative** test world with both packs active. Find the blocks in the Construction tab or search "Coaster".
+
+## 1. Ground track
+- [ ] Place one Track block alone: it lights up in a color.
+- [ ] Extend it in a line: every new block takes the same color.
+- [ ] Start a second line away from the first: it gets a different color.
+- [ ] Join the two lines with one block: the newer line switches to the older line's color.
+- [ ] Place a block next to the middle of a line: it stays dark with a red puff.
+- [ ] Close a loop: sparkle wave runs around it, chime plays, every block glows brighter.
+- [ ] Break one block of the loop: glow turns off. Put it back: glow returns.
+- [ ] Leave and rejoin the world: colors and glow are still right.
+
+## 2. Station and build
+- [ ] Place a Station next to an unfinished line: it pops back out with a message.
+- [ ] Place a Station next to a glowing loop: track appears 3 blocks up on supports.
+- [ ] Corners: the curved rail texture lines up with the straight pieces. *(If corners look rotated, tell me which way.)*
+- [ ] Hills: Up/Down blocks build tilted slopes that rise the right way. *(If slopes tilt backwards, tell me; it's a one-line fix.)*
+- [ ] A loop with more Ups than Downs gives a clear message instead of building.
+
+## 3. Ride (this is the big unknown)
+- [ ] Use the Station: three cars appear and you're seated in the first one.
+- [ ] Countdown shows, then the train moves smoothly round the track.
+- [ ] Motion: smooth, or jittery? Please describe or record a clip. Try in single player first.
+- [ ] Cars face the way they're going, and tilt nose-up on climbs and nose-down on drops. *(If the tilt is reversed, tell me.)*
+- [ ] Speed builds on drops and boosters, slows on climbs.
+- [ ] Train brakes and stops at the Station after one lap. Use the Station again to ride again.
+- [ ] A friend can board the other cars during the countdown.
+
+## 4. Teardown
+- [ ] Break the Station: built track, supports and cars disappear; ground layout stays.
+- [ ] Break a ground block of a built coaster: the coaster is removed too.
