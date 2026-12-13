@@ -24,6 +24,9 @@ describe("compileCourse", () => {
     expect(rails.every((p) => p.pos.y === 67)).toBe(true);
     expect(c.pieces.filter((p) => p.type === "corner").map((p) => p.shape).sort()).toEqual(["es", "ne", "sw", "wn"]);
     expect(c.pieces.filter((p) => p.type === "support")).toHaveLength(keys.length * 2);
+    // Each column: an oak planks cap right under the rail, one fence post below it.
+    expect(c.pieces.filter((p) => p.type === "support" && p.shape === "cap")).toHaveLength(keys.length);
+    expect(c.pieces.filter((p) => p.type === "support" && p.shape === "post")).toHaveLength(keys.length);
   });
 
   it("raises the track one block per Up and lowers it per Down", () => {
