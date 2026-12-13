@@ -1,0 +1,13 @@
+tile.rc:track.name=Coaster Track
+tile.rc:up.name=Coaster Up
+tile.rc:down.name=Coaster Down
+tile.rc:booster.name=Coaster Booster
+tile.rc:station.name=Coaster Station
+tile.rc:rail.name=Coaster Rail
+tile.rc:rail_slope.name=Coaster Rail Slope
+tile.rc:support.name=Coaster Support
+entity.rc:cart.name=Coaster Car
+item.spawn_egg.entity.rc:cart.name=Coaster Car
+action.interact.rc_ride=Ride
+pack.name=Roller Coasters
+pack.description=Lay out track on the ground, close the loop, add a Station, and ride.

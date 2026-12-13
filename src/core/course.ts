@@ -1,0 +1,248 @@
+import { Pos, TrackKind, isAdjacent, keyPos } from "./types";
+
+/**
+ * Turns a closed ground loop into a 3D course: where each built piece goes and the
+ * smooth path the train follows. Pure logic, no Minecraft imports.
+ */
+
+/** Built track sits this many blocks above the ground layout. */
+export const BASE_HEIGHT = 3;
+
+export type Dir = "n" | "e" | "s" | "w";
+
+export const DIR_VEC: Record<Dir, { dx: number; dz: number }> = {
+  n: { dx: 0, dz: -1 },
+  e: { dx: 1, dz: 0 },
+  s: { dx: 0, dz: 1 },
+  w: { dx: -1, dz: 0 },
+};
+
+const dirBetween = (a: Pos, b: Pos): Dir => {
+  if (b.z < a.z) return "n";
+  if (b.x > a.x) return "e";
+  if (b.z > a.z) return "s";
+  return "w";
+};
+
+export interface CourseCell {
+  pos: Pos;
+  kind: TrackKind;
+  /** Direction the train enters this cell travelling in. */
+  inDir: Dir;
+  /** Direction the train leaves this cell travelling in. */
+  outDir: Dir;
+  /** Height above base where the train enters / leaves this cell. */
+  hIn: number;
+  hOut: number;
+}
+
+export type PieceType = "straight" | "corner" | "slope" | "support";
+
+export interface Piece {
+  pos: Pos;
+  type: PieceType;
+  /** straight: axis "ns"/"ew"; corner: the two open sides e.g. "ne"; slope: rising toward. */
+  shape: string;
+  booster?: boolean;
+}
+
+export interface PathPoint {
+  x: number;
+  y: number;
+  z: number;
+  /** Distance along the path from the start, in blocks. */
+  s: number;
+  /** Index of the course cell this point belongs to. */
+  cell: number;
+}
+
+export interface Course {
+  cells: CourseCell[];
+  pieces: Piece[];
+  path: PathPoint[];
+  length: number;
+}
+
+export class CourseError extends Error {}
+
+/**
+ * @param loop ordered closed-loop cells (ride direction), all on the same Y
+ * @param kinds kind of each cell, same order
+ * @param station station block position; it must touch a flat Track or Booster cell
+ */
+export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: Pos): Course {
+  const n = loopKeys.length;
+  if (n < 4) throw new CourseError("The loop is too short. It needs at least 4 blocks.");
+  const positions = loopKeys.map(keyPos);
+
+  // Start at the cell the station touches.
+  let start = -1;
+  for (let i = 0; i < n; i++) {
+    if (isAdjacent(positions[i], station) && (kinds[i] === "track" || kinds[i] === "booster")) {
+      start = i;
+      break;
+    }
+  }
+  if (start < 0) {
+    throw new CourseError("Place the Station right next to a flat Track or Booster block of the loop.");
+  }
+  const pos = [...positions.slice(start), ...positions.slice(0, start)];
+  const kind = [...kinds.slice(start), ...kinds.slice(0, start)];
+
+  // Heights.
+  const ups = kind.filter((k) => k === "up").length;
+  const downs = kind.filter((k) => k === "down").length;
+  if (ups !== downs) {
+    const diff = ups - downs;
+    throw new CourseError(
+      diff > 0
+        ? `The track doesn't come back down. Add ${diff} more Down block${diff > 1 ? "s" : ""} or remove ${diff} Up.`
+        : `The track goes below the base. Add ${-diff} more Up block${-diff > 1 ? "s" : ""} or remove ${-diff} Down.`,
+    );
+  }
+
+  const cells: CourseCell[] = [];
+  let h = 0;
+  for (let i = 0; i < n; i++) {
+    const prev = pos[(i - 1 + n) % n];
+    const next = pos[(i + 1) % n];
+    const inDir = dirBetween(prev, pos[i]);
+    const outDir = dirBetween(pos[i], next);
+    const hIn = h;
+    if (kind[i] === "up") h += 1;
+    if (kind[i] === "down") h -= 1;
+    if (h < 0) {
+      const p = pos[i];
+      throw new CourseError(`The Down block at ${p.x} ${p.y} ${p.z} would go below the base height.`);
+    }
+    if ((kind[i] === "up" || kind[i] === "down") && inDir !== outDir) {
+      const p = pos[i];
+      throw new CourseError(`Up and Down blocks must be on straight track. Fix the one at ${p.x} ${p.y} ${p.z}.`);
+    }
+    cells.push({ pos: pos[i], kind: kind[i], inDir, outDir, hIn, hOut: h });
+  }
+
+  return { cells, pieces: buildPieces(cells), ...buildPath(cells) };
+}
+
+const OPPOSITE: Record<Dir, Dir> = { n: "s", s: "n", e: "w", w: "e" };
+
+function buildPieces(cells: CourseCell[]): Piece[] {
+  const pieces: Piece[] = [];
+  for (const c of cells) {
+    const railY = c.pos.y + BASE_HEIGHT + Math.min(c.hIn, c.hOut);
+    const at = { x: c.pos.x, y: railY, z: c.pos.z };
+    const booster = c.kind === "booster";
+    if (c.kind === "up") pieces.push({ pos: at, type: "slope", shape: c.outDir });
+    else if (c.kind === "down") pieces.push({ pos: at, type: "slope", shape: OPPOSITE[c.outDir] });
+    else if (c.inDir === c.outDir) {
+      pieces.push({ pos: at, type: "straight", shape: c.inDir === "n" || c.inDir === "s" ? "ns" : "ew", booster });
+    } else {
+      // Open sides: where we came from, and where we go.
+      const sides = [OPPOSITE[c.inDir], c.outDir];
+      pieces.push({ pos: at, type: "corner", shape: normaliseCorner(sides[0], sides[1]), booster });
+    }
+    for (let y = c.pos.y + 1; y < railY; y++) {
+      pieces.push({ pos: { x: c.pos.x, y, z: c.pos.z }, type: "support", shape: "" });
+    }
+  }
+  return pieces;
+}
+
+/** Corners are named by their two open sides in clockwise order: ne, es, sw, wn. */
+function normaliseCorner(a: Dir, b: Dir): string {
+  const set = new Set([a, b]);
+  if (set.has("n") && set.has("e")) return "ne";
+  if (set.has("e") && set.has("s")) return "es";
+  if (set.has("s") && set.has("w")) return "sw";
+  return "wn";
+}
+
+/** Rail surface sits this far above the bottom of the rail block. */
+export const RAIL_SURFACE = 0.125;
+const ARC_STEPS = 6;
+
+function buildPath(cells: CourseCell[]): { path: PathPoint[]; length: number } {
+  const pts: { x: number; y: number; z: number; cell: number }[] = [];
+  cells.forEach((c, i) => {
+    const cx = c.pos.x + 0.5;
+    const cz = c.pos.z + 0.5;
+    const baseY = c.pos.y + BASE_HEIGHT + RAIL_SURFACE;
+    const vin = DIR_VEC[c.inDir];
+    const vout = DIR_VEC[c.outDir];
+    // Entry point: middle of the edge we came in through.
+    const ex = cx - vin.dx * 0.5;
+    const ez = cz - vin.dz * 0.5;
+    if (c.inDir === c.outDir) {
+      const steps = c.hIn === c.hOut ? 1 : 4;
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps;
+        pts.push({ x: ex + vin.dx * t, y: baseY + c.hIn + (c.hOut - c.hIn) * t, z: ez + vin.dz * t, cell: i });
+      }
+    } else {
+      // Quarter circle of radius 0.5 around the inner corner of the cell.
+      const ox = cx - vin.dx * 0.5 + vout.dx * 0.5;
+      const oz = cz - vin.dz * 0.5 + vout.dz * 0.5;
+      // Start vector from arc centre to entry point is -vout*0.5; end vector is +vin*0.5.
+      for (let k = 0; k < ARC_STEPS; k++) {
+        const a = (k / ARC_STEPS) * (Math.PI / 2);
+        const sx = -vout.dx * 0.5 * Math.cos(a) + vin.dx * 0.5 * Math.sin(a);
+        const sz = -vout.dz * 0.5 * Math.cos(a) + vin.dz * 0.5 * Math.sin(a);
+        pts.push({ x: ox + sx, y: baseY + c.hIn, z: oz + sz, cell: i });
+      }
+    }
+  });
+  // Close the loop back to the first point.
+  const path: PathPoint[] = [];
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0) s += dist(pts[i - 1], pts[i]);
+    path.push({ ...pts[i], s });
+  }
+  const length = s + dist(pts[pts.length - 1], pts[0]);
+  return { path, length };
+}
+
+const dist = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+export interface PathSample {
+  x: number;
+  y: number;
+  z: number;
+  /** Degrees, Minecraft convention: 0 = south (+z), 90 = west (-x). */
+  yaw: number;
+  /** Degrees, positive = nose down (Minecraft convention). */
+  pitch: number;
+  cell: number;
+}
+
+/** Position and facing at distance s along the course (wraps around the loop). */
+export function sampleCourse(course: Course, s: number): PathSample {
+  const { path, length } = course;
+  s = ((s % length) + length) % length;
+  // Binary search for the segment containing s.
+  let lo = 0;
+  let hi = path.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (path[mid].s <= s) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = path[lo];
+  const b = lo + 1 < path.length ? path[lo + 1] : { ...path[0], s: length };
+  const span = b.s - a.s;
+  const t = span > 0 ? (s - a.s) / span : 0;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dz = b.z - a.z;
+  const horiz = Math.hypot(dx, dz);
+  return {
+    x: a.x + dx * t,
+    y: a.y + dy * t,
+    z: a.z + dz * t,
+    yaw: (Math.atan2(-dx, dz) * 180) / Math.PI,
+    pitch: (-Math.atan2(dy, horiz) * 180) / Math.PI,
+    cell: a.cell,
+  };
+}
