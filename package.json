@@ -9,7 +9,8 @@
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "package": "npm run build && node tools/package.mjs"
+    "package": "npm run build && node tools/package.mjs",
+    "release": "npm run build && node tools/package.mjs --release"
   },
   "devDependencies": {
     "@minecraft/server": "^2.4.0",

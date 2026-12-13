@@ -17,6 +17,18 @@ Rules worth knowing:
 - The number of Up blocks must equal the number of Down blocks, and Up/Down blocks must be on straight track.
 - A block placed next to the middle of a stretch stays dark, because coasters can't branch.
 
+## Download
+
+The newest version is always at [diagonalwalnut.com/download/roller-coasters](https://diagonalwalnut.com/download/roller-coasters/), which points at [`releases/latest/download/RollerCoasters.mcaddon`](https://github.com/diagonalwalnut/MinecraftRollercoaster/releases/latest/download/RollerCoasters.mcaddon). Prebuilt files for the current version are also committed in [`releases/`](releases/): `RollerCoasters_vX.Y.Z.mcaddon` imports both packs, and the `.mcpack` files are the packs separately.
+
+**Windows:** double-click the `.mcaddon`. Then turn on *Roller Coasters* under Behavior Packs and Resource Packs for your world. No experiments needed. **Consoles and Realms:** set the world up on a PC, upload it to a Realm, and play it on your console.
+
+## Versioning and releases
+
+The version lives in `VERSION` and shows in each pack's description in Minecraft's pack list (*Version 0.1.0. ...*). In-game pack names never change, because a new name makes Minecraft treat it as a different add-on; only the download file names carry the version.
+
+To release: bump `VERSION` in your PR and run `npm run release`, which stamps the version into both manifests and rebuilds the files in `releases/`. When the PR merges to `main`, the Release workflow builds and publishes GitHub Release `vX.Y.Z` with the files attached, including the fixed-name `RollerCoasters.mcaddon` that the website links to. If `VERSION` was not bumped, no new release is made.
+
 ## Development
 
 Requires Node 22.
@@ -25,7 +37,8 @@ Requires Node 22.
 npm install
 npm test            # unit tests for the track, course and speed logic
 npm run typecheck
-npm run package     # builds dist/RollerCoasters.mcaddon
+npm run package     # stamps VERSION into the manifests and builds dist/RollerCoasters_vX.Y.Z.mcaddon (+ .mcpack files)
+npm run release     # same, and copies the files into releases/ for committing
 npm run gen         # regenerate block JSON and textures (output is committed)
 ```
 

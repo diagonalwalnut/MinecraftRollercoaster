@@ -1,6 +1,6 @@
 # In-game test list (Phase 1)
 
-Import `RollerCoasters.mcaddon` (from `npm run package`, or the Build workflow's artifact on GitHub), then create a **Creative** test world with both packs active. Find the blocks in the Construction tab or search "Coaster".
+Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or the Build workflow's artifact on GitHub), then create a **Creative** test world with both packs active. Find the blocks in the Construction tab or search "Coaster".
 
 ## 1. Ground track
 - [ ] Place one Track block alone: it lights up in a color.
