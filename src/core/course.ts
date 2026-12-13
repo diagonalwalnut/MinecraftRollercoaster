@@ -143,7 +143,8 @@ function buildPieces(cells: CourseCell[]): Piece[] {
       pieces.push({ pos: at, type: "corner", shape: normaliseCorner(sides[0], sides[1]), booster });
     }
     for (let y = c.pos.y + 1; y < railY; y++) {
-      pieces.push({ pos: { x: c.pos.x, y, z: c.pos.z }, type: "support", shape: "" });
+      // The block right under the rail is an oak plank block ("cap"); posts below it are oak fences.
+      pieces.push({ pos: { x: c.pos.x, y, z: c.pos.z }, type: "support", shape: y === railY - 1 ? "cap" : "post" });
     }
   }
   return pieces;

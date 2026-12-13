@@ -16,6 +16,9 @@ export const STATION = "rc:station";
 export const RAIL = "rc:rail";
 export const RAIL_SLOPE = "rc:rail_slope";
 export const SUPPORT = "rc:support";
+/** Vanilla wood used for the built coaster: planks under the rails, fence posts below. */
+export const OAK_PLANKS = "minecraft:oak_planks";
+export const OAK_FENCE = "minecraft:oak_fence";
 export const CART = "rc:cart";
 
 export const STATE_COLOR = "rc:color";

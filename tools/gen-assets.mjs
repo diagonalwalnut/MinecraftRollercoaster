@@ -232,7 +232,7 @@ function railTexture(shape, boost) {
 }
 
 const railSide = new Canvas(16, 16);
-railSide.fill([90, 90, 96]);
+railSide.fill([120, 92, 54]); // oak-coloured rail bed, sits on a real oak planks block
 saveTexture("rail_side", railSide);
 
 const RAIL_SHAPES = ["ns", "ew", "ne", "es", "sw", "wn"];

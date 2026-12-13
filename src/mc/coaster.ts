@@ -1,7 +1,7 @@
 import { Dimension, Player, system, world } from "@minecraft/server";
 import { Course, CourseError, Piece, compileCourse } from "../core/course";
 import { Pos, TrackKind, posKey } from "../core/types";
-import { RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
+import { OAK_FENCE, OAK_PLANKS, RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
 import { layoutFor } from "./layout";
 import { deleteJson, loadJson, saveJson } from "./storage";
 import { blockAt, centre, resolvePermutation, tell } from "./util";
@@ -68,7 +68,7 @@ function piecePermutation(piece: Piece) {
     case "slope":
       return resolvePermutation(RAIL_SLOPE, { [STATE_DIR]: piece.shape });
     case "support":
-      return resolvePermutation(SUPPORT);
+      return resolvePermutation(piece.shape === "cap" ? OAK_PLANKS : OAK_FENCE);
   }
 }
 
@@ -174,7 +174,7 @@ export function tearDownCoaster(dim: Dimension, coaster: Coaster, player?: Playe
   deleteJson(`rc:coaster:${record.id}`);
   saveIndex();
   const replaced = new Map(record.replaced.map(([k, t, s]) => [k, { t, s }]));
-  const ours = new Set([RAIL, RAIL_SLOPE, SUPPORT]);
+  const ours = new Set([RAIL, RAIL_SLOPE, SUPPORT, OAK_PLANKS, OAK_FENCE]);
   system.runJob(
     (function* () {
       for (const key of record.placed) {
