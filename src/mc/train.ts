@@ -2,8 +2,8 @@ import { Entity, EntityRideableComponent, Player, system } from "@minecraft/serv
 import { sampleCourse } from "../core/course";
 import { brakingSpeed, easeSpeed, nextMultiplier } from "../core/speed";
 import { CART, PROP_PITCH } from "./ids";
-import { Coaster, dimensionOf } from "./coaster";
-import { tell } from "./util";
+import { Coaster, allCoasters, dimensionOf } from "./coaster";
+import { blockAt, centre, tell } from "./util";
 
 export const CARS_PER_TRAIN = 3;
 /** Distance between linked cars, in blocks along the track. */
@@ -26,6 +26,8 @@ interface Train {
   countdown: number;
   /** Where the lead car stops (end of this lap). */
   stopAt: number;
+  /** Climbing in starts the countdown. Off after a lap until everyone has got out. */
+  autoLaunch: boolean;
 }
 
 const trains = new Map<number, Train>();
@@ -79,6 +81,7 @@ function spawnTrain(c: Coaster): Train {
     state: "boarding",
     countdown: -1,
     stopAt: c.course.length,
+    autoLaunch: true,
   };
   placeCars(t);
   trains.set(c.record.id, t);
@@ -112,6 +115,11 @@ export function useStation(c: Coaster, player: Player): void {
   if (t.countdown < 0) t.countdown = COUNTDOWN_TICKS;
 }
 
+/** Park an empty train at the Station (after a build, or after a world reload). */
+export function parkTrain(c: Coaster): void {
+  if (!trains.has(c.record.id)) spawnTrain(c);
+}
+
 export function removeTrain(c: Coaster): void {
   trains.delete(c.record.id);
   removeCars(c);
@@ -133,6 +141,10 @@ function tick(): void {
       continue;
     }
     if (t.state === "boarding") {
+      const aboard = riders(t);
+      if (aboard.length === 0) t.autoLaunch = true;
+      // Climbing into a parked car starts the countdown.
+      if (t.countdown < 0 && t.autoLaunch && aboard.length > 0) t.countdown = COUNTDOWN_TICKS;
       if (t.countdown > 0) {
         if (t.countdown % 20 === 0) {
           for (const p of riders(t)) p.onScreenDisplay.setActionBar(`Launching in ${t.countdown / 20}...`);
@@ -167,11 +179,35 @@ function tick(): void {
       t.speed = 0;
       t.s = t.s % course.length;
       t.stopAt = t.s + course.length;
+      t.autoLaunch = false;
       for (const p of riders(t)) p.onScreenDisplay.setActionBar("Use the Station to ride again, or sneak to get off.");
+    }
+  }
+}
+
+/**
+ * Every 2 seconds: park a train at any loaded Station that has none (a world reload forgets
+ * trains), and remind nearby players how to ride.
+ */
+function upkeep(): void {
+  for (const c of allCoasters()) {
+    const dim = dimensionOf(c);
+    if (!blockAt(dim, c.record.station)) continue; // not loaded
+    let t = trains.get(c.record.id);
+    if (!t || t.cars.some((car) => !car.isValid)) {
+      trains.delete(c.record.id);
+      t = spawnTrain(c);
+    }
+    if (t.state !== "boarding" || t.countdown >= 0) continue;
+    const near = dim.getPlayers({ location: centre(c.record.station), maxDistance: 10 });
+    const aboard = riders(t);
+    for (const p of near) {
+      if (!aboard.includes(p)) p.onScreenDisplay.setActionBar("Climb into a coaster car (use it) to ride");
     }
   }
 }
 
 export function startTrains(): void {
   system.runInterval(tick, 1);
+  system.runInterval(upkeep, 40);
 }
