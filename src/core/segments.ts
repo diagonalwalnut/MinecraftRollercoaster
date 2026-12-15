@@ -1,4 +1,4 @@
-import { Pos, TrackKind, keyPos, layoutNeighbours, posKey } from "./types";
+import { Pos, TrackKind, isAdjacent, keyPos, layoutNeighbours, posKey } from "./types";
 
 const axisBetween = (a: Pos, b: Pos): "x" | "z" => (a.x !== b.x ? "x" : "z");
 
@@ -177,12 +177,36 @@ export class Layout {
    * Dark blocks are retried after every change, oldest first, until nothing more joins. A loop
    * that opens (a block broken, or a crossing added) lets blocks that were left dark join up.
    */
+  /** Re-check the whole layout (used after loading saved data from older versions). */
+  heal(): LayoutChange {
+    return this.relink({ redraw: [] });
+  }
+
+  /**
+   * After every change the layout settles itself, repeating until nothing changes:
+   * 1. joins that break the crossing rules are cut (so older saved layouts fix themselves),
+   * 2. dark blocks are retried, oldest first,
+   * 3. segment ends that sit next to each other are joined, and a segment whose two ends meet
+   *    closes into a loop.
+   */
   private relink(change: LayoutChange, placedKey?: string): LayoutChange {
     const redraw = new Set(change.redraw);
     let closedSegment = change.closedSegment;
     let openedSegment = change.openedSegment;
-    for (let round = 0; round < 64; round++) {
-      let joined = false;
+    const note = (r: LayoutChange) => {
+      r.redraw.forEach((k) => redraw.add(k));
+      if (r.closedSegment !== undefined) closedSegment = r.closedSegment;
+      if (r.openedSegment !== undefined) openedSegment = r.openedSegment;
+    };
+    for (let round = 0; round < 2000; round++) {
+      let changed = false;
+
+      const cut = this.cutBadJoins();
+      if (cut.redraw.length) {
+        changed = true;
+        note(cut);
+      }
+
       for (const c of [...this.cells.values()]) {
         if (c.seg !== null) continue;
         const pos = keyPos(c.key);
@@ -190,12 +214,17 @@ export class Layout {
         this.cells.delete(c.key);
         const r = this.placeOne(pos, c.kind);
         if (this.cells.get(c.key)?.seg === null || this.cells.size !== before) continue;
-        joined = true;
-        r.redraw.forEach((k) => redraw.add(k));
-        if (r.closedSegment !== undefined) closedSegment = r.closedSegment;
-        if (r.openedSegment !== undefined) openedSegment = r.openedSegment;
+        changed = true;
+        note(r);
       }
-      if (!joined) break;
+
+      const joined = this.joinEnds();
+      if (joined.redraw.length) {
+        changed = true;
+        note(joined);
+      }
+
+      if (!changed) break;
     }
     if (closedSegment !== undefined && openedSegment === closedSegment) openedSegment = undefined;
     const closedNow = closedSegment !== undefined && this.segments.get(closedSegment)?.closed;
@@ -205,6 +234,105 @@ export class Layout {
       openedSegment,
       branch: placedKey !== undefined && this.cells.get(placedKey)?.seg === null && change.branch,
     };
+  }
+
+  /** May the existing cells a and b be joined to each other? */
+  private canJoin(a: Cell, b: Cell): boolean {
+    const pa = keyPos(a.key);
+    const pb = keyPos(b.key);
+    return isAdjacent(pa, pb) && this.canLink(pa, b) && this.canLink(pb, a);
+  }
+
+  /** Cut the join between u and v (consecutive in segment s). */
+  private cutJoin(s: Segment, u: string, v: string): LayoutChange {
+    let i = s.cells.indexOf(u);
+    let j = s.cells.indexOf(v);
+    if (i > j) [i, j] = [j, i];
+    const wrap = s.closed && i === 0 && j === s.cells.length - 1;
+    if (s.closed) {
+      s.closed = false;
+      if (!wrap) s.cells = [...s.cells.slice(j), ...s.cells.slice(0, j)];
+      return { redraw: [...s.cells], openedSegment: s.id };
+    }
+    const right = s.cells.slice(j);
+    s.cells = s.cells.slice(0, j);
+    this.newSegment(right);
+    return { redraw: right };
+  }
+
+  /** Cut joins at crossings that run round a corner or along the same axis as the other track. */
+  private cutBadJoins(): LayoutChange {
+    const redraw: string[] = [];
+    let openedSegment: number | undefined;
+    for (const c of [...this.cells.values()]) {
+      if (c.seg === null) continue;
+      const pos = keyPos(c.key);
+      const partner = this.above(pos) ?? this.below(pos);
+      if (!partner) continue;
+      const mine = this.axisOf(c.key);
+      const theirs = this.axisOf(partner.key);
+      const links = this.chainNeighbours(c.key);
+      let bad: string[] = [];
+      if (mine === "mixed") {
+        // Keep the join that runs across the other track; cut the one that runs along it.
+        bad = links.filter((k) => theirs !== undefined && theirs !== "mixed" && axisBetween(pos, keyPos(k)) === theirs);
+        if (bad.length === 0) bad = [links[links.length - 1]];
+      } else if (mine !== undefined && mine === theirs && this.below(pos)) {
+        // Both run the same way: the top block gives way.
+        bad = links;
+      }
+      for (const k of bad) {
+        const seg = this.segments.get(c.seg!);
+        if (!seg || !this.chainNeighbours(c.key).includes(k)) continue;
+        const r = this.cutJoin(seg, c.key, k);
+        redraw.push(...r.redraw);
+        if (r.openedSegment !== undefined) openedSegment = r.openedSegment;
+      }
+    }
+    return { redraw, openedSegment };
+  }
+
+  /** Join segment ends that sit next to each other, and close loops whose ends meet. */
+  private joinEnds(): LayoutChange {
+    for (const s of [...this.segments.values()].sort((a, b) => a.id - b.id)) {
+      if (s.closed) continue;
+      const first = this.cells.get(s.cells[0])!;
+      const last = this.cells.get(s.cells[s.cells.length - 1])!;
+      // Close the loop.
+      if (s.cells.length >= 4 && this.canJoin(last, first)) {
+        s.closed = true;
+        return { redraw: [...s.cells], closedSegment: s.id };
+      }
+      for (const [end, atEnd] of [
+        [last, true],
+        [first, false],
+      ] as const) {
+        for (const np of layoutNeighbours(keyPos(end.key))) {
+          const n = this.cells.get(posKey(np));
+          if (!n || n.seg === null || n.seg === s.id) continue;
+          const t = this.segments.get(n.seg)!;
+          if (t.closed) continue;
+          const nAtStart = t.cells[0] === n.key;
+          const nAtEnd = t.cells[t.cells.length - 1] === n.key;
+          if (!nAtStart && !nAtEnd) continue;
+          if (!this.canJoin(end, n)) continue;
+          // Older segment keeps its colour and direction.
+          const [older, newer] = s.id < t.id ? [s, t] : [t, s];
+          const sPart = atEnd ? [...s.cells] : [...s.cells].reverse(); // s ending at `end`
+          const tPart = nAtStart ? [...t.cells] : [...t.cells].reverse(); // t starting at n
+          let merged = [...sPart, ...tPart];
+          const olderFirst = older.cells[0];
+          const olderSecond = older.cells[1] ?? olderFirst;
+          if (merged.indexOf(olderFirst) > merged.indexOf(olderSecond)) merged = merged.reverse();
+          const newerCells = [...newer.cells];
+          this.segments.delete(newer.id);
+          older.cells = merged;
+          for (const k of merged) this.cells.get(k)!.seg = older.id;
+          return { redraw: newerCells };
+        }
+      }
+    }
+    return { redraw: [] };
   }
 
   private placeOne(p: Pos, kind: TrackKind): LayoutChange {

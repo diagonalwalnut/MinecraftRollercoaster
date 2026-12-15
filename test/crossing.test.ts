@@ -78,6 +78,42 @@ describe("track crossings", () => {
     expect(tried).toBe(40);
   });
 
+  it("closes the figure-eight whatever order the blocks go down in", () => {
+    // Random orders: stretches start in the middle, join up later, and sometimes the top block
+    // of the crossing goes down before the block under it.
+    const { keys, kinds } = figureEight(3);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let t = 0; t < 150; t++) {
+      const order = keys.map((k, i) => [k, kinds[i]] as const);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      const l = new Layout();
+      for (const [k, kind] of order) {
+        const [x, y, z] = k.split(",").map(Number);
+        l.place({ x, y, z }, kind);
+      }
+      const segs = [...l.segments.values()];
+      expect(segs, `order ${t}`).toHaveLength(1);
+      expect(segs[0].closed, `order ${t}`).toBe(true);
+      expect(segs[0].cells).toHaveLength(keys.length);
+    }
+  });
+
+  it("joins two stretches through Up and Down blocks", () => {
+    const l = new Layout();
+    for (let x = 0; x < 3; x++) l.place({ x, y: 64, z: 0 }, "track");
+    for (let x = 6; x < 9; x++) l.place({ x, y: 64, z: 0 }, "track");
+    const older = l.look("0,64,0")!.color;
+    l.place({ x: 3, y: 64, z: 0 }, "up");
+    l.place({ x: 5, y: 64, z: 0 }, "down");
+    l.place({ x: 4, y: 64, z: 0 }, "up");
+    expect(l.segments.size).toBe(1);
+    for (let x = 0; x < 9; x++) expect(l.look(`${x},64,0`)).toEqual({ lit: true, color: older, complete: false });
+  });
+
   it("builds the upper track over the lower one, with one support column", () => {
     const { keys, kinds } = figureEight(3);
     const c = compileCourse(keys, kinds, station);
