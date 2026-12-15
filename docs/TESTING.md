@@ -20,8 +20,9 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 - [ ] A three-car train appears at the Station right away.
 - [ ] Corners: the curved rail texture lines up with the straight pieces. *(If corners look rotated, tell me which way.)*
 - [ ] Hills: Up/Down slopes tilt the right way, running both east-west and north-south.
+- [ ] Hills: a wooden wedge fills the space under each slope, so no rail floats over a gap.
 - [ ] A loop with more Ups than Downs gives a clear message instead of building.
-- [ ] Figure-eight with a crossing: with 3+ Up blocks before the crossing, the upper track passes over the lower one and the train rides under it. With fewer, the Station says how many more Up blocks are needed.
+- [ ] Figure-eight with a crossing: with 3+ Up blocks before the crossing, the upper track passes over the lower one and the train rides under it. The upper track sits on an oak slab deck, and riders on the lower track don't clip it. With fewer, the Station says how many more Up blocks are needed.
 
 ## 3. Ride (this is the big unknown)
 - [ ] Walk up to the Station: the action bar says to climb into a car.

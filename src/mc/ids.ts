@@ -19,6 +19,9 @@ export const SUPPORT = "rc:support";
 /** Vanilla wood used for the built coaster: planks under the rails, fence posts below. */
 export const OAK_PLANKS = "minecraft:oak_planks";
 export const OAK_FENCE = "minecraft:oak_fence";
+/** Top-half slab under an upper track where it crosses over another. */
+export const OAK_SLAB = "minecraft:oak_slab";
+export const SLAB_HALF = "minecraft:vertical_half";
 export const CART = "rc:cart";
 
 export const STATE_COLOR = "rc:color";

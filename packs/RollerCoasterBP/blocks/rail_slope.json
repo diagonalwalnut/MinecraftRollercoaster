@@ -25,6 +25,10 @@
         "up": {
           "texture": "rc_rail_ns",
           "render_method": "alpha_test"
+        },
+        "planks": {
+          "texture": "rc_planks",
+          "render_method": "alpha_test"
         }
       },
       "minecraft:collision_box": false,
@@ -62,6 +66,10 @@
             "up": {
               "texture": "rc_rail_ns",
               "render_method": "alpha_test"
+            },
+            "planks": {
+              "texture": "rc_planks",
+              "render_method": "alpha_test"
             }
           }
         }
@@ -77,6 +85,10 @@
             },
             "up": {
               "texture": "rc_rail_ew",
+              "render_method": "alpha_test"
+            },
+            "planks": {
+              "texture": "rc_planks",
               "render_method": "alpha_test"
             }
           }
@@ -94,6 +106,10 @@
             "up": {
               "texture": "rc_rail_ns",
               "render_method": "alpha_test"
+            },
+            "planks": {
+              "texture": "rc_planks",
+              "render_method": "alpha_test"
             }
           }
         }
@@ -109,6 +125,10 @@
             },
             "up": {
               "texture": "rc_rail_ew",
+              "render_method": "alpha_test"
+            },
+            "planks": {
+              "texture": "rc_planks",
               "render_method": "alpha_test"
             }
           }

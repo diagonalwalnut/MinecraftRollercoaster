@@ -184,9 +184,13 @@ function buildPieces(cells: CourseCell[], base: number): Piece[] {
     }
 
     // Supports. At a crossing only the lowest rail gets a post, starting above the highest ground
-    // block in that column; the upper track spans over without one.
+    // block in that column. The upper track gets a "deck" (a top-half slab) right under it, which
+    // bridges the posts on either side and leaves headroom for riders on the lower track.
     const col = cols.get(`${c.pos.x},${c.pos.z}`)!;
-    if (col.some((o) => railBottom(o, base) < railY)) continue;
+    if (col.some((o) => railBottom(o, base) < railY)) {
+      pieces.push({ pos: { x: c.pos.x, y: railY - 1, z: c.pos.z }, type: "support", shape: "deck" });
+      continue;
+    }
     const groundTop = Math.max(...col.map((o) => o.pos.y));
     for (let y = groundTop + 1; y < railY; y++) {
       // The block right under the rail is an oak plank block ("cap"); posts below it are oak fences.

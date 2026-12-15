@@ -538,6 +538,9 @@
     "rc_rail_wn_boost": {
       "textures": "textures/blocks/rc/rail_wn_boost"
     },
+    "rc_planks": {
+      "textures": "textures/blocks/rc/planks"
+    },
     "rc_support": {
       "textures": "textures/blocks/rc/support"
     },
