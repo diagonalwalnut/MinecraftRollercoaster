@@ -52,6 +52,32 @@ describe("track crossings", () => {
     expect(l.segments.get(closed!)!.cells).toHaveLength(keys.length);
   });
 
+  it("closes the figure-eight whatever block you start from, in either direction", () => {
+    // In the game the lower block is always there before the block stacked on top of it.
+    const { keys } = figureEight(3);
+    const lowerKey = "5,64,5";
+    const upperKey = "5,65,5";
+    let tried = 0;
+    for (let start = 0; start < keys.length; start++) {
+      for (const reverse of [false, true]) {
+        let order = [...keys.slice(start), ...keys.slice(0, start)];
+        if (reverse) order = order.reverse();
+        if (order.indexOf(lowerKey) > order.indexOf(upperKey)) continue;
+        tried++;
+        const l = new Layout();
+        for (const k of order) {
+          const [x, y, z] = k.split(",").map(Number);
+          l.place({ x, y, z }, "track");
+        }
+        const segs = [...l.segments.values()];
+        expect(segs, `start ${start} reverse ${reverse}`).toHaveLength(1);
+        expect(segs[0].closed, `start ${start} reverse ${reverse}`).toBe(true);
+        expect(segs[0].cells).toHaveLength(keys.length);
+      }
+    }
+    expect(tried).toBe(40);
+  });
+
   it("builds the upper track over the lower one, with one support column", () => {
     const { keys, kinds } = figureEight(3);
     const c = compileCourse(keys, kinds, station);
