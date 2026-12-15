@@ -13,6 +13,8 @@ Lay out a coaster on the ground with special track blocks, close the loop, add a
 
 Rules worth knowing:
 
+- **Crossing over another track:** stack a track block on top of the other track's block where they cross. Track connects to blocks beside it on the same level or one block up or down, so the stacked block joins the track on either side. The upper track must end up at least 3 blocks above the lower one there, so put Up blocks before the crossing (and Down blocks after). If it's too low, the Station tells you how many more Up blocks you need.
+
 - The ride goes in the order you laid the first stretch.
 - The number of Up blocks must equal the number of Down blocks, and Up/Down blocks must be on straight track.
 - A block placed next to the middle of a stretch stays dark, because coasters can't branch.

@@ -1,12 +1,14 @@
-import { Pos, TrackKind, isAdjacent, keyPos } from "./types";
+import { Pos, TrackKind, isLevelAdjacent, keyPos } from "./types";
 
 /**
  * Turns a closed ground loop into a 3D course: where each built piece goes and the
  * smooth path the train follows. Pure logic, no Minecraft imports.
  */
 
-/** Built track sits this many blocks above the ground layout. */
+/** Built track sits this many blocks above the ground layout (the Station's level). */
 export const BASE_HEIGHT = 3;
+/** Where tracks cross, the upper rail must be at least this many blocks above the lower one. */
+export const CROSS_CLEARANCE = 3;
 
 export type Dir = "n" | "e" | "s" | "w";
 
@@ -66,7 +68,9 @@ export interface Course {
 export class CourseError extends Error {}
 
 /**
- * @param loop ordered closed-loop cells (ride direction), all on the same Y
+ * @param loop ordered closed-loop cells (ride direction). Neighbouring cells may differ by one
+ *   block in Y (track following the ground, or stacked on top of another track to cross it).
+ *   Built heights come only from Up/Down blocks, measured from the Station's level.
  * @param kinds kind of each cell, same order
  * @param station station block position; it must touch a flat Track or Booster cell
  */
@@ -78,7 +82,7 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
   // Start at the cell the station touches.
   let start = -1;
   for (let i = 0; i < n; i++) {
-    if (isAdjacent(positions[i], station) && (kinds[i] === "track" || kinds[i] === "booster")) {
+    if (isLevelAdjacent(positions[i], station) && (kinds[i] === "track" || kinds[i] === "booster")) {
       start = i;
       break;
     }
@@ -122,15 +126,51 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
     cells.push({ pos: pos[i], kind: kind[i], inDir, outDir, hIn, hOut: h });
   }
 
-  return { cells, pieces: buildPieces(cells), ...buildPath(cells) };
+  const base = pos[0].y;
+  checkCrossings(cells, base);
+  return { cells, pieces: buildPieces(cells, base), ...buildPath(cells, base) };
+}
+
+/** Bottom of the rail block for a cell. */
+const railBottom = (c: CourseCell, base: number) => base + BASE_HEIGHT + Math.min(c.hIn, c.hOut);
+const railTop = (c: CourseCell, base: number) => base + BASE_HEIGHT + Math.max(c.hIn, c.hOut);
+
+/** Cells grouped by column (x, z). More than one cell in a column is a crossing. */
+function columns(cells: CourseCell[]): Map<string, CourseCell[]> {
+  const cols = new Map<string, CourseCell[]>();
+  for (const c of cells) {
+    const k = `${c.pos.x},${c.pos.z}`;
+    cols.set(k, [...(cols.get(k) ?? []), c]);
+  }
+  return cols;
+}
+
+function checkCrossings(cells: CourseCell[], base: number): void {
+  for (const col of columns(cells).values()) {
+    if (col.length < 2) continue;
+    const sorted = [...col].sort((a, b) => railBottom(a, base) - railBottom(b, base));
+    for (let i = 1; i < sorted.length; i++) {
+      const lower = sorted[i - 1];
+      const upper = sorted[i];
+      const gap = railBottom(upper, base) - railTop(lower, base);
+      if (gap < CROSS_CLEARANCE) {
+        const need = CROSS_CLEARANCE - gap;
+        const p = upper.pos;
+        throw new CourseError(
+          `Where the tracks cross at ${p.x} ${p.z}, the top track needs to be ${need} block${need > 1 ? "s" : ""} higher to clear the one below. Add ${need} more Up block${need > 1 ? "s" : ""} before the crossing (and the same number of Down after).`,
+        );
+      }
+    }
+  }
 }
 
 const OPPOSITE: Record<Dir, Dir> = { n: "s", s: "n", e: "w", w: "e" };
 
-function buildPieces(cells: CourseCell[]): Piece[] {
+function buildPieces(cells: CourseCell[], base: number): Piece[] {
   const pieces: Piece[] = [];
+  const cols = columns(cells);
   for (const c of cells) {
-    const railY = c.pos.y + BASE_HEIGHT + Math.min(c.hIn, c.hOut);
+    const railY = railBottom(c, base);
     const at = { x: c.pos.x, y: railY, z: c.pos.z };
     const booster = c.kind === "booster";
     if (c.kind === "up") pieces.push({ pos: at, type: "slope", shape: c.outDir });
@@ -142,7 +182,13 @@ function buildPieces(cells: CourseCell[]): Piece[] {
       const sides = [OPPOSITE[c.inDir], c.outDir];
       pieces.push({ pos: at, type: "corner", shape: normaliseCorner(sides[0], sides[1]), booster });
     }
-    for (let y = c.pos.y + 1; y < railY; y++) {
+
+    // Supports. At a crossing only the lowest rail gets a post, starting above the highest ground
+    // block in that column; the upper track spans over without one.
+    const col = cols.get(`${c.pos.x},${c.pos.z}`)!;
+    if (col.some((o) => railBottom(o, base) < railY)) continue;
+    const groundTop = Math.max(...col.map((o) => o.pos.y));
+    for (let y = groundTop + 1; y < railY; y++) {
       // The block right under the rail is an oak plank block ("cap"); posts below it are oak fences.
       pieces.push({ pos: { x: c.pos.x, y, z: c.pos.z }, type: "support", shape: y === railY - 1 ? "cap" : "post" });
     }
@@ -163,12 +209,12 @@ function normaliseCorner(a: Dir, b: Dir): string {
 export const RAIL_SURFACE = 0.125;
 const ARC_STEPS = 6;
 
-function buildPath(cells: CourseCell[]): { path: PathPoint[]; length: number } {
+function buildPath(cells: CourseCell[], base: number): { path: PathPoint[]; length: number } {
   const pts: { x: number; y: number; z: number; cell: number }[] = [];
   cells.forEach((c, i) => {
     const cx = c.pos.x + 0.5;
     const cz = c.pos.z + 0.5;
-    const baseY = c.pos.y + BASE_HEIGHT + RAIL_SURFACE;
+    const baseY = base + BASE_HEIGHT + RAIL_SURFACE;
     const vin = DIR_VEC[c.inDir];
     const vout = DIR_VEC[c.outDir];
     // Entry point: middle of the edge we came in through.
