@@ -1,8 +1,8 @@
 import { Dimension, Player, system, world } from "@minecraft/server";
 import { Course, CourseError, Piece, compileCourse } from "../core/course";
-import { Pos, TrackKind, posKey } from "../core/types";
-import { OAK_FENCE, OAK_PLANKS, RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
-import { layoutFor } from "./layout";
+import { Pos, TrackKind, keyPos, posKey } from "../core/types";
+import { GROUND_BLOCKS, OAK_FENCE, OAK_PLANKS, RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
+import { layoutFor, redraw } from "./layout";
 import { deleteJson, loadJson, saveJson } from "./storage";
 import { blockAt, centre, resolvePermutation, tell } from "./util";
 
@@ -18,6 +18,8 @@ export interface CoasterRecord {
   replaced: [string, string, Record<string, boolean | number | string>][];
   /** Keys of every block the build placed, so teardown only removes its own blocks. */
   placed: string[];
+  /** Block type of each ground layout block (same order as loop), restored on teardown. */
+  ground?: string[];
 }
 
 export interface Coaster {
@@ -26,7 +28,27 @@ export interface Coaster {
 }
 
 const coasters = new Map<number, Coaster>();
+/** Every position that belongs to a built coaster (built pieces, ground fences, station) -> coaster id. */
+const byPos = new Map<string, number>();
 let loaded = false;
+
+const dimKey = (dim: string, key: string) => `${dim}|${key}`;
+
+function indexCoaster(c: Coaster): void {
+  const { record } = c;
+  for (const k of [...record.placed, ...record.loop, posKey(record.station)]) byPos.set(dimKey(record.dim, k), record.id);
+}
+
+function unindexCoaster(c: Coaster): void {
+  for (const [k, id] of byPos) if (id === c.record.id) byPos.delete(k);
+}
+
+/** The built coaster that owns this block position, if any. */
+export function coasterAt(dim: Dimension, p: Pos): Coaster | undefined {
+  ensureLoaded();
+  const id = byPos.get(dimKey(dim.id, posKey(p)));
+  return id === undefined ? undefined : coasters.get(id);
+}
 
 function ensureLoaded(): void {
   if (loaded) return;
@@ -36,7 +58,9 @@ function ensureLoaded(): void {
     const record = loadJson<CoasterRecord>(`rc:coaster:${id}`);
     if (!record) continue;
     try {
-      coasters.set(id, { record, course: compileCourse(record.loop, record.kinds, record.station) });
+      const c = { record, course: compileCourse(record.loop, record.kinds, record.station) };
+      coasters.set(id, c);
+      indexCoaster(c);
     } catch {
       // Saved layout no longer compiles (shouldn't happen); leave it out.
     }
@@ -84,6 +108,11 @@ const REPLACEABLE = new Set([
 ]);
 
 let busy = false;
+let onBuilt: ((c: Coaster) => void) | undefined;
+/** Called once a build finishes (used to park a train at the Station). */
+export function setOnBuilt(fn: (c: Coaster) => void): void {
+  onBuilt = fn;
+}
 
 /**
  * Try to build a coaster from the closed loop the station touches.
@@ -140,6 +169,7 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): str
     kinds,
     replaced: [],
     placed: [],
+    ground: closed.cells.map((k) => blockAt(dim, keyPos(k))?.typeId ?? `rc:${layout.kindAt(k)}`),
   };
   busy = true;
   system.runJob(
@@ -155,11 +185,20 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): str
           record.placed.push(posKey(piece.pos));
           yield;
         }
-        coasters.set(id, { record, course });
+        // The ground layout becomes the bottom of each fence post. It comes back on teardown.
+        for (const key of record.loop) {
+          const block = blockAt(dim, keyPos(key));
+          if (block) block.setPermutation(resolvePermutation(OAK_FENCE));
+          yield;
+        }
+        const built = { record, course };
+        coasters.set(id, built);
+        indexCoaster(built);
         saveJson(`rc:coaster:${id}`, record);
         saveIndex();
         dim.playSound("random.levelup", centre(station), { pitch: 0.8 });
-        tell(player, "Coaster built! Use the Station to board and launch.");
+        tell(player, "Coaster built! Climb into a car (use it) or use the Station to ride.");
+        onBuilt?.(built);
       } finally {
         busy = false;
       }
@@ -170,7 +209,9 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): str
 
 export function tearDownCoaster(dim: Dimension, coaster: Coaster, player?: Player): void {
   const { record } = coaster;
+  if (!coasters.has(record.id)) return; // already torn down
   coasters.delete(record.id);
+  unindexCoaster(coaster);
   deleteJson(`rc:coaster:${record.id}`);
   saveIndex();
   const replaced = new Map(record.replaced.map(([k, t, s]) => [k, { t, s }]));
@@ -189,7 +230,17 @@ export function tearDownCoaster(dim: Dimension, coaster: Coaster, player?: Playe
         }
         yield;
       }
-      tell(player, "Coaster removed. The ground track is still there.");
+      // Put the ground layout blocks back, lit and glowing as before.
+      const layout = layoutFor(dim);
+      record.loop.forEach((key, i) => {
+        const block = blockAt(dim, keyPos(key));
+        // Only put it back where our fence still is, or where the player just broke it.
+        if (!block || (block.typeId !== OAK_FENCE && block.typeId !== "minecraft:air")) return;
+        const typeId = record.ground?.[i] ?? `rc:${record.kinds[i]}`;
+        block.setPermutation(resolvePermutation(GROUND_BLOCKS[typeId] ? typeId : `rc:${record.kinds[i]}`));
+      });
+      redraw(dim, layout, record.loop);
+      tell(player, "Coaster removed. The track is back on the ground, ready to build again.");
     })(),
   );
 }

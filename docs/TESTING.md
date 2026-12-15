@@ -14,13 +14,15 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 
 ## 2. Station and build
 - [ ] Place a Station next to an unfinished line: it pops back out with a message.
-- [ ] Place a Station next to a glowing loop: track appears 3 blocks up on supports.
+- [ ] Place a Station next to a glowing loop: track appears 3 blocks up on oak planks, and the ground track turns into the bottoms of oak fence posts.
+- [ ] A three-car train appears at the Station right away.
 - [ ] Corners: the curved rail texture lines up with the straight pieces. *(If corners look rotated, tell me which way.)*
-- [ ] Hills: Up/Down blocks build tilted slopes that rise the right way. *(If slopes tilt backwards, tell me; it's a one-line fix.)*
+- [ ] Hills: Up/Down slopes tilt the right way, running both east-west and north-south.
 - [ ] A loop with more Ups than Downs gives a clear message instead of building.
 
 ## 3. Ride (this is the big unknown)
-- [ ] Use the Station: three cars appear and you're seated in the first one.
+- [ ] Walk up to the Station: the action bar says to climb into a car.
+- [ ] Climb into a car: the countdown starts. (Using the Station also seats you.)
 - [ ] Countdown shows, then the train moves smoothly round the track.
 - [ ] Motion: smooth, or jittery? Please describe or record a clip. Try in single player first.
 - [ ] Cars face the way they're going, and tilt nose-up on climbs and nose-down on drops. *(If the tilt is reversed, tell me.)*
@@ -29,5 +31,6 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 - [ ] A friend can board the other cars during the countdown.
 
 ## 4. Teardown
-- [ ] Break the Station: built track, supports and cars disappear; ground layout stays.
-- [ ] Break a ground block of a built coaster: the coaster is removed too.
+- [ ] Break the Station: built track, planks, fences and cars disappear, and the coloured ground track blocks come back (still glowing).
+- [ ] Break a rail, a plank or a fence post instead: same result.
+- [ ] Place the Station again: the coaster rebuilds.

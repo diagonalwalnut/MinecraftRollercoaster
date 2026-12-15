@@ -1,8 +1,8 @@
 import { GameMode, ItemStack, Player, system, world } from "@minecraft/server";
 import { STATION } from "./mc/ids";
-import { groundKind, layoutFor, onGroundBroken, onGroundPlaced } from "./mc/layout";
-import { buildCoaster, coasterAtStation, coasterForSegment, tearDownCoaster } from "./mc/coaster";
-import { removeTrain, startTrains, useStation } from "./mc/train";
+import { groundKind, onGroundBroken, onGroundPlaced } from "./mc/layout";
+import { buildCoaster, coasterAt, coasterAtStation, setOnBuilt, tearDownCoaster } from "./mc/coaster";
+import { parkTrain, removeTrain, startTrains, useStation } from "./mc/train";
 import { resolvePermutation, tell } from "./mc/util";
 
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
@@ -35,25 +35,16 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
   const pos = block.location;
   const typeId = ev.brokenBlockPermutation.type.id;
 
-  if (groundKind(typeId)) {
-    // Breaking the ground track of a built coaster removes the coaster too.
-    const seg = layoutFor(dim).segmentAt(pos);
-    const coaster = seg ? coasterForSegment(dim, seg.id) : undefined;
-    onGroundBroken(dim, pos);
-    if (coaster) {
-      removeTrain(coaster);
-      tearDownCoaster(dim, coaster, player);
-    }
+  // Breaking any part of a built coaster (Station, rail, planks, fence posts) takes the whole
+  // coaster down and puts the ground track blocks back.
+  const coaster = coasterAt(dim, pos);
+  if (coaster) {
+    removeTrain(coaster);
+    tearDownCoaster(dim, coaster, player);
     return;
   }
 
-  if (typeId === STATION) {
-    const coaster = coasterAtStation(dim, pos);
-    if (coaster) {
-      removeTrain(coaster);
-      tearDownCoaster(dim, coaster, player);
-    }
-  }
+  if (groundKind(typeId)) onGroundBroken(dim, pos);
 });
 
 // Using the Station boards the train and starts the launch countdown.
@@ -73,4 +64,6 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
   useStation(coaster, player);
 });
 
+// A new coaster gets its train parked at the Station straight away, so the cars are easy to find.
+setOnBuilt(parkTrain);
 startTrains();
