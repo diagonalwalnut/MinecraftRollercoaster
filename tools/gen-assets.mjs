@@ -316,10 +316,11 @@ write(join(BP, "blocks/rail.json"), {
 const SLOPE_LEN = 22.63;
 const slopeGeo = (dir) => {
   const alongZ = dir === "n" || dir === "s";
-  // Rising toward north (-z) means the north end goes up. Block geometry's x axis is mirrored
-  // relative to the world, so the east/west signs are the opposite of what you'd expect
-  // (v0.1.1 had them the other way round and east/west slopes tilted backwards in game).
-  const angle = { n: 45, s: -45, e: -45, w: 45 }[dir];
+  // Each piece rises toward `dir`. Bedrock geometry follows Blockbench's export rules: x and y
+  // rotations are stored negated (so +45 about x would raise the SOUTH end) and z rotations are
+  // stored as-is (+45 about z raises the EAST end). v0.1.1 had north/south backwards and v0.1.2
+  // also flipped east/west; this is the combination that matches those rules on both axes.
+  const angle = { n: -45, s: 45, e: 45, w: -45 }[dir];
   return {
     description: { identifier: `geometry.rc_slope_${dir}`, texture_width: 16, texture_height: 16 },
     bones: [
