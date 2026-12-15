@@ -1,6 +1,6 @@
 import { GameMode, ItemStack, Player, system, world } from "@minecraft/server";
 import { STATION } from "./mc/ids";
-import { groundKind, onGroundBroken, onGroundPlaced } from "./mc/layout";
+import { describeGround, groundKind, onGroundBroken, onGroundPlaced } from "./mc/layout";
 import { buildCoaster, coasterAt, coasterAtStation, setOnBuilt, tearDownCoaster } from "./mc/coaster";
 import { parkTrain, removeTrain, startTrains, useStation } from "./mc/train";
 import { resolvePermutation, tell } from "./mc/util";
@@ -51,6 +51,11 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
 const lastUse = new Map<string, number>();
 world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
   const { block, player } = ev;
+  // Tapping a ground track block with an empty hand says what it's joined to.
+  if (groundKind(block.typeId) && !ev.itemStack && ev.isFirstEvent) {
+    tell(player, describeGround(block.dimension, block.location));
+    return;
+  }
   if (block.typeId !== STATION) return;
   // Holding use can fire repeatedly; only act every half second per player.
   const now = system.currentTick;

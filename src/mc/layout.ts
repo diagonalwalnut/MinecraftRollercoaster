@@ -1,6 +1,6 @@
 import { Dimension, system } from "@minecraft/server";
 import { Layout, LayoutData } from "../core/segments";
-import { Pos, TrackKind, keyPos } from "../core/types";
+import { Pos, TrackKind, keyPos, posKey } from "../core/types";
 import { GROUND_BLOCKS, STATE_COLOR, STATE_COMPLETE, STATE_LIT } from "./ids";
 import { loadJson, saveJson } from "./storage";
 import { blockAt, centre, withStates } from "./util";
@@ -13,6 +13,12 @@ export function layoutFor(dim: Dimension): Layout {
     const data = loadJson<LayoutData>(`rc:layout:${dim.id}`);
     l = data ? Layout.fromData(data) : new Layout();
     layouts.set(dim.id, l);
+    // Layouts saved by older versions may have joins that today's rules don't allow; settle them.
+    const healed = l.heal();
+    if (healed.redraw.length) {
+      redraw(dim, l, healed.redraw);
+      markDirty(dim);
+    }
   }
   return l;
 }
@@ -104,5 +110,28 @@ export function onGroundBroken(dim: Dimension, p: Pos): PlaceResult {
   if (change.openedSegment !== undefined) {
     dim.playSound("note.bass", centre(p), { volume: 0.8, pitch: 0.6 });
   }
+  if (change.closedSegment !== undefined) {
+    // Breaking a wrongly joined block can let the rest of the track close the loop.
+    playLoopCompleteCue(dim, layout.segments.get(change.closedSegment)!.cells);
+  }
   return { openedSegment: change.openedSegment };
+}
+
+const COLOR_NAMES = ["red", "orange", "yellow", "lime", "cyan", "light blue", "blue", "purple", "magenta", "pink", "green", "brown", "white", "light gray", "gray", "black"];
+
+/** Text for a player who taps a ground track block with an empty hand: what it's joined to. */
+export function describeGround(dim: Dimension, p: Pos): string {
+  const layout = layoutFor(dim);
+  const key = posKey(p);
+  const cell = layout.cells.get(key);
+  if (!cell) return "This block isn't part of any track.";
+  if (cell.seg === null) return "This block is dark: it touches track, but not the end of a stretch, so it isn't joined.";
+  const s = layout.segments.get(cell.seg)!;
+  const i = s.cells.indexOf(key);
+  const joined: string[] = [];
+  if (i > 0 || s.closed) joined.push(s.cells[(i - 1 + s.cells.length) % s.cells.length]);
+  if (i < s.cells.length - 1 || s.closed) joined.push(s.cells[(i + 1) % s.cells.length]);
+  const where = [...new Set(joined)].map((k) => k.replace(/,/g, " ")).join(" and ");
+  const state = s.closed ? "a complete loop" : "an open stretch (not a loop yet)";
+  return `${COLOR_NAMES[s.color]} track, ${s.cells.length} blocks, ${state}. This is block ${i + 1}; it joins ${where || "nothing yet"}.`;
 }
