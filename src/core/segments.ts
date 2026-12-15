@@ -1,10 +1,11 @@
-import { Pos, TrackKind, horizontalNeighbours, isAdjacent, keyPos, posKey } from "./types";
+import { Pos, TrackKind, isAdjacent, keyPos, layoutNeighbours, posKey } from "./types";
 
 /**
  * Ground-layout bookkeeping. Pure logic, no Minecraft imports, so it can be unit tested.
  *
  * Rules (from the plan):
- * - Blocks connect side by side (N/E/S/W) on the same Y.
+ * - Blocks connect side by side (N/E/S/W) on the same Y, or one block up or down (to follow the
+ *   ground, or to cross over another track by stacking a block on top of it).
  * - A new block lights up only when it touches an *end* of an open segment.
  * - A lone block (no track neighbours) starts a new segment with a new colour.
  * - A block that touches track but no segment end would make a branch, so it stays dark.
@@ -110,7 +111,7 @@ export class Layout {
     if (this.cells.has(key)) this.remove(p);
     this.cells.set(key, { key, kind, seg: null });
 
-    const neighbours = horizontalNeighbours(p)
+    const neighbours = layoutNeighbours(p)
       .map((n) => this.cells.get(posKey(n)))
       .filter((c): c is Cell => c !== undefined);
 

@@ -12,6 +12,8 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 - [ ] Break one block of the loop: glow turns off. Put it back: glow returns.
 - [ ] Leave and rejoin the world: colors and glow are still right.
 
+- [ ] Crossing: lay a track up to another track, stack a block on top of the other track, and carry on the far side. The stacked block takes the colour of the track it belongs to.
+
 ## 2. Station and build
 - [ ] Place a Station next to an unfinished line: it pops back out with a message.
 - [ ] Place a Station next to a glowing loop: track appears 3 blocks up on oak planks, and the ground track turns into the bottoms of oak fence posts.
@@ -19,6 +21,7 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 - [ ] Corners: the curved rail texture lines up with the straight pieces. *(If corners look rotated, tell me which way.)*
 - [ ] Hills: Up/Down slopes tilt the right way, running both east-west and north-south.
 - [ ] A loop with more Ups than Downs gives a clear message instead of building.
+- [ ] Figure-eight with a crossing: with 3+ Up blocks before the crossing, the upper track passes over the lower one and the train rides under it. With fewer, the Station says how many more Up blocks are needed.
 
 ## 3. Ride (this is the big unknown)
 - [ ] Walk up to the Station: the action bar says to climb into a car.
