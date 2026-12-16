@@ -342,11 +342,50 @@ const slopeGeo = (dir) => {
               down: { uv: [0, 0], uv_size: [16, 16] },
             },
           },
+          ...wedge(dir),
         ],
       },
     ],
   };
 };
+
+// A stepped wooden wedge that fills the space under a slope, so the rail never floats.
+// t runs from the low side (0) to the high side (16); the rail's underside sits about 1.4px below
+// height t, so each 2px step stays a little below it.
+function wedge(dir) {
+  const cubes = [];
+  for (let k = 1; k <= 7; k++) {
+    const t0 = 2 * k;
+    const h = 2 * k - 1.5;
+    const along = { n: [-8, 8 - (t0 + 2)], s: [-8, t0 - 8], e: [t0 - 8, -8], w: [8 - (t0 + 2), -8] }[dir];
+    const alongZ = dir === "n" || dir === "s";
+    const size = alongZ ? [16, h, 2] : [2, h, 16];
+    const face = (w, hh) => ({ uv: [0, 0], uv_size: [w, hh], material_instance: "planks" });
+    cubes.push({
+      origin: [along[0], 0, along[1]],
+      size,
+      uv: {
+        north: face(size[0], h),
+        south: face(size[0], h),
+        east: face(size[2], h),
+        west: face(size[2], h),
+        up: face(size[0], size[2]),
+        down: face(size[0], size[2]),
+      },
+    });
+  }
+  return cubes;
+}
+
+// Oak-plank-like texture for the wedge under slopes (drawn here, not copied from the game).
+const planks = new Canvas(16, 16);
+planks.fill([162, 130, 78]);
+for (let y = 3; y < 16; y += 4) planks.fill([126, 98, 56], 0, y, 16, 1);
+for (let y = 0; y < 16; y += 4) planks.fill([126, 98, 56], (y * 5) % 16, y, 1, 3);
+planks.fill([178, 145, 90], 2, 1, 4, 1);
+planks.fill([178, 145, 90], 9, 9, 5, 1);
+saveTexture("planks", planks);
+
 write(join(RP, "models/blocks/rc_slope.geo.json"), {
   format_version: "1.12.0",
   "minecraft:geometry": ["n", "e", "s", "w"].map(slopeGeo),
@@ -365,6 +404,7 @@ write(join(BP, "blocks/rail_slope.json"), {
       "minecraft:material_instances": {
         "*": { texture: "rc_rail_side", render_method: "alpha_test" },
         up: { texture: "rc_rail_ns", render_method: "alpha_test" },
+        planks: { texture: "rc_planks", render_method: "alpha_test" },
       },
       "minecraft:collision_box": false,
       "minecraft:selection_box": { origin: [-8, 0, -8], size: [16, 16, 16] },
@@ -377,6 +417,7 @@ write(join(BP, "blocks/rail_slope.json"), {
         "minecraft:material_instances": {
           "*": { texture: "rc_rail_side", render_method: "alpha_test" },
           up: { texture: d === "n" || d === "s" ? "rc_rail_ns" : "rc_rail_ew", render_method: "alpha_test" },
+          planks: { texture: "rc_planks", render_method: "alpha_test" },
         },
       },
     })),

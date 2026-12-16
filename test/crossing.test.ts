@@ -121,7 +121,10 @@ describe("track crossings", () => {
     const rails = atCrossing.filter((p) => p.type !== "support").map((p) => p.pos.y).sort();
     expect(rails).toEqual([67, 70]);
     // Lower rail's support starts above the stacked ground block (y 65): just the plank cap at 66.
-    expect(atCrossing.filter((p) => p.type === "support").map((p) => p.pos.y)).toEqual([66]);
+    // The upper rail gets a top-half slab deck right under it at 69, leaving 68 clear for riders.
+    const supports = atCrossing.filter((p) => p.type === "support");
+    expect(supports.map((p) => [p.pos.y, p.shape])).toEqual(expect.arrayContaining([[66, "cap"], [69, "deck"]]));
+    expect(supports).toHaveLength(2);
   });
 
   it("asks for more height when the upper track doesn't clear the lower one", () => {
