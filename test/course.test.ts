@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CourseError, compileCourse, sampleCourse } from "../src/core/course";
-import { TrackKind } from "../src/core/types";
+import { TrackKind, keyPos } from "../src/core/types";
 
 /** Rectangle loop, clockwise seen from above (east along z=0, south along x=w-1, ...). */
 function rect(w: number, h: number): string[] {
@@ -51,6 +51,10 @@ describe("compileCourse", () => {
     const kinds: TrackKind[] = keys.map(() => "track");
     kinds[3] = "up";
     expect(() => compileCourse(keys, kinds, station)).toThrow(CourseError);
+    // The extra Up block is the one marked for the player.
+    const err = problemOf(() => compileCourse(keys, kinds, station));
+    expect(err.message).toMatch(/1 Up block and 0 Down blocks/);
+    expect(err.at).toEqual([keyPos(keys[3])]);
   });
 
   it("refuses a Down below the base", () => {
@@ -58,12 +62,15 @@ describe("compileCourse", () => {
     const kinds: TrackKind[] = keys.map(() => "track");
     kinds[3] = "down";
     kinds[4] = "up";
-    expect(() => compileCourse(keys, kinds, station)).toThrow(/below the base/);
+    const err = problemOf(() => compileCourse(keys, kinds, station));
+    expect(err.message).toMatch(/below the Station's level/);
+    expect(err.at).toEqual([keyPos(keys[3])]);
   });
 
   it("refuses a station that doesn't touch the loop", () => {
     const keys = rect(6, 4);
-    expect(() => compileCourse(keys, keys.map(() => "track"), { x: 50, y: 64, z: 50 })).toThrow(CourseError);
+    const far = { x: 50, y: 64, z: 50 };
+    expect(problemOf(() => compileCourse(keys, keys.map(() => "track"), far)).at).toEqual([far]);
   });
 
   it("samples a continuous path around the loop", () => {
@@ -82,3 +89,13 @@ describe("compileCourse", () => {
     expect(sampleCourse(c, 0.2).yaw).toBeCloseTo(-90);
   });
 });
+
+function problemOf(fn: () => unknown): CourseError {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof CourseError) return e;
+    throw e;
+  }
+  throw new Error("expected a CourseError");
+}

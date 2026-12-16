@@ -3,7 +3,7 @@ import { STATION } from "./mc/ids";
 import { describeGround, groundKind, onGroundBroken, onGroundPlaced } from "./mc/layout";
 import { buildCoaster, coasterAt, coasterAtStation, setOnBuilt, tearDownCoaster } from "./mc/coaster";
 import { parkTrain, removeTrain, startTrains, useStation } from "./mc/train";
-import { resolvePermutation, tell } from "./mc/util";
+import { markProblems, resolvePermutation, tell } from "./mc/util";
 
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
   const { block, player } = ev;
@@ -24,7 +24,8 @@ world.afterEvents.playerPlaceBlock.subscribe((ev) => {
       if (player.getGameMode() !== GameMode.Creative) {
         player.getComponent("minecraft:inventory")?.container?.addItem(new ItemStack(STATION, 1));
       }
-      tell(player, `§c${error}`);
+      tell(player, `§c${error.message}`);
+      markProblems(dim, error.at);
     }
   }
 });
