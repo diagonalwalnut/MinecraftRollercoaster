@@ -357,7 +357,9 @@ function wedge(dir) {
   for (let k = 1; k <= 7; k++) {
     const t0 = 2 * k;
     const h = 2 * k - 1.5;
-    const along = { n: [-8, 8 - (t0 + 2)], s: [-8, t0 - 8], e: [t0 - 8, -8], w: [8 - (t0 + 2), -8] }[dir];
+    // Bedrock block geometry is mirrored on x (+x points west in the world), so the east-rising
+    // wedge grows toward -x and the west-rising one toward +x. z is not mirrored (north is -z).
+    const along = { n: [-8, 8 - (t0 + 2)], s: [-8, t0 - 8], e: [8 - (t0 + 2), -8], w: [t0 - 8, -8] }[dir];
     const alongZ = dir === "n" || dir === "s";
     const size = alongZ ? [16, h, 2] : [2, h, 16];
     const face = (w, hh) => ({ uv: [0, 0], uv_size: [w, hh], material_instance: "planks" });
