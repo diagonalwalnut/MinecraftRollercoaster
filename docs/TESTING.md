@@ -38,3 +38,4 @@ Import `RollerCoasters_vX.Y.Z.mcaddon` (from `releases/`, `npm run package`, or 
 - [ ] Break the Station: built track, planks, fences and cars disappear, and the coloured ground track blocks come back (still glowing).
 - [ ] Break a rail, a plank or a fence post instead: same result.
 - [ ] Place the Station again: the coaster rebuilds.
+- [ ] Station problems: place a Station next to an unfinished loop, a loop with unequal Up/Down, an Up on a corner, and a loop with a block in the way. Each time the Station comes back, chat explains the fix, and the problem blocks get red smoke columns and angry puffs for about 15 seconds.

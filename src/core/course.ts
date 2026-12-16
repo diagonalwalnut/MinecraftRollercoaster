@@ -65,7 +65,17 @@ export interface Course {
   length: number;
 }
 
-export class CourseError extends Error {}
+/** A problem with the track. `at` lists the blocks to mark for the player. */
+export class CourseError extends Error {
+  constructor(
+    message: string,
+    readonly at: Pos[] = [],
+  ) {
+    super(message);
+  }
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * @param loop ordered closed-loop cells (ride direction). Neighbouring cells may differ by one
@@ -76,7 +86,12 @@ export class CourseError extends Error {}
  */
 export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: Pos): Course {
   const n = loopKeys.length;
-  if (n < 4) throw new CourseError("The loop is too short. It needs at least 4 blocks.");
+  if (n < 4) {
+    throw new CourseError(
+      `This loop is only ${plural(n, "block")} long. A coaster needs at least 4. Make the loop bigger and place the Station again.`,
+      loopKeys.map(keyPos),
+    );
+  }
   const positions = loopKeys.map(keyPos);
 
   // Start at the cell the station touches.
@@ -88,7 +103,10 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
     }
   }
   if (start < 0) {
-    throw new CourseError("Place the Station right next to a flat Track or Booster block of the loop.");
+    throw new CourseError(
+      "The Station has to sit right beside a flat Track or Booster block, on the same level. It can't go next to an Up or Down block or a corner of different height. Place it beside a plain Track block of the loop.",
+      [station],
+    );
   }
   const pos = [...positions.slice(start), ...positions.slice(0, start)];
   const kind = [...kinds.slice(start), ...kinds.slice(0, start)];
@@ -98,10 +116,13 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
   const downs = kind.filter((k) => k === "down").length;
   if (ups !== downs) {
     const diff = ups - downs;
+    const extra = diff > 0 ? "up" : "down";
     throw new CourseError(
-      diff > 0
-        ? `The track doesn't come back down. Add ${diff} more Down block${diff > 1 ? "s" : ""} or remove ${diff} Up.`
-        : `The track goes below the base. Add ${-diff} more Up block${-diff > 1 ? "s" : ""} or remove ${-diff} Down.`,
+      `This loop has ${plural(ups, "Up block")} and ${plural(downs, "Down block")}. They must match so the track ends at the height it started. ` +
+        (diff > 0
+          ? `Add ${plural(diff, "more Down block")}, or swap ${diff === 1 ? "one" : diff} of the marked Up blocks for plain Track.`
+          : `Add ${plural(-diff, "more Up block")}, or swap ${-diff === 1 ? "one" : -diff} of the marked Down blocks for plain Track.`),
+      pos.filter((_, i) => kind[i] === extra),
     );
   }
 
@@ -117,11 +138,17 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
     if (kind[i] === "down") h -= 1;
     if (h < 0) {
       const p = pos[i];
-      throw new CourseError(`The Down block at ${p.x} ${p.y} ${p.z} would go below the base height.`);
+      throw new CourseError(
+        `The marked Down block (at ${p.x} ${p.y} ${p.z}) would take the track below the Station's level. Riding from the Station, every Down needs an Up before it. Move an Up block earlier, or swap this Down for an Up.`,
+        [p],
+      );
     }
     if ((kind[i] === "up" || kind[i] === "down") && inDir !== outDir) {
       const p = pos[i];
-      throw new CourseError(`Up and Down blocks must be on straight track. Fix the one at ${p.x} ${p.y} ${p.z}.`);
+      throw new CourseError(
+        `The marked ${kind[i] === "up" ? "Up" : "Down"} block (at ${p.x} ${p.y} ${p.z}) is on a corner. Hills can only go up or down on straight track. Swap it for a plain Track block, or move it to a straight part where the blocks before and after it are in a line.`,
+        [p],
+      );
     }
     cells.push({ pos: pos[i], kind: kind[i], inDir, outDir, hIn, hOut: h });
   }
@@ -157,7 +184,8 @@ function checkCrossings(cells: CourseCell[], base: number): void {
         const need = CROSS_CLEARANCE - gap;
         const p = upper.pos;
         throw new CourseError(
-          `Where the tracks cross at ${p.x} ${p.z}, the top track needs to be ${need} block${need > 1 ? "s" : ""} higher to clear the one below. Add ${need} more Up block${need > 1 ? "s" : ""} before the crossing (and the same number of Down after).`,
+          `Where the tracks cross (marked, at ${p.x} ${p.z}), the top track needs to be ${plural(need, "block")} higher so riders below fit under it. Add ${plural(need, "more Up block")} on the way to the crossing, and the same number of Down blocks after it.`,
+          [upper.pos, lower.pos],
         );
       }
     }

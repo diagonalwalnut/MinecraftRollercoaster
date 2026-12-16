@@ -1,5 +1,5 @@
 import { Dimension, Player, system, world } from "@minecraft/server";
-import { Course, CourseError, Piece, compileCourse } from "../core/course";
+import { BASE_HEIGHT, Course, CourseError, Piece, compileCourse } from "../core/course";
 import { Pos, TrackKind, keyPos, posKey } from "../core/types";
 import { GROUND_BLOCKS, OAK_FENCE, OAK_PLANKS, OAK_SLAB, SLAB_HALF, RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
 import { layoutFor, redraw } from "./layout";
@@ -117,11 +117,18 @@ export function setOnBuilt(fn: (c: Coaster) => void): void {
 
 /**
  * Try to build a coaster from the closed loop the station touches.
- * Returns an error message for the player, or undefined when the build started.
+ * Returns the problem (a message for the player and the blocks to mark), or undefined when the
+ * build started.
  */
-export function buildCoaster(dim: Dimension, station: Pos, player?: Player): string | undefined {
+export interface BuildProblem {
+  message: string;
+  at: Pos[];
+}
+
+export function buildCoaster(dim: Dimension, station: Pos, player?: Player): BuildProblem | undefined {
   ensureLoaded();
-  if (busy) return "Another coaster is still being built. Try again in a moment.";
+  const problem = (message: string, at: Pos[] = []): BuildProblem => ({ message, at });
+  if (busy) return problem("Another coaster is still being built. Try again in a moment.");
   const layout = layoutFor(dim);
 
   // Which complete loop does the station touch?
@@ -134,28 +141,42 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): str
   const segments = neighbours.map((n) => layout.segmentAt(n)).filter((s) => s !== undefined);
   const closed = segments.find((s) => s.closed);
   if (!closed) {
-    return segments.length > 0
-      ? "This loop isn't closed yet. Finish the track until it glows, then place the Station."
-      : "Place the Station right next to a finished (glowing) track loop.";
+    if (segments.length === 0) {
+      return problem(
+        "There's no track next to the Station. Place it right beside a flat Track block of a finished loop, on the same level.",
+        [station],
+      );
+    }
+    // Mark the two loose ends of the track the Station touches.
+    const seg = segments[0]!;
+    const ends = [seg.cells[0], seg.cells[seg.cells.length - 1]].map(keyPos);
+    return problem(
+      "This track isn't a closed loop yet. The marked blocks are its loose ends: keep placing track from one until it reaches the other. The whole track glows and sparkles when the loop closes. Then place the Station again.",
+      ends,
+    );
   }
-  if (coasterForSegment(dim, closed.id)) return "This loop already has a Station.";
+  if (coasterForSegment(dim, closed.id)) return problem("This loop already has a Station. Each loop can have only one.", [station]);
 
   const kinds = closed.cells.map((k) => layout.kindAt(k)!);
   let course: Course;
   try {
     course = compileCourse(closed.cells, kinds, station);
   } catch (e) {
-    if (e instanceof CourseError) return e.message;
+    if (e instanceof CourseError) return problem(e.message, e.at);
     throw e;
   }
 
   // Check the space first so a blocked build changes nothing.
   for (const piece of course.pieces) {
     const block = blockAt(dim, piece.pos);
-    if (!block) return "Part of the coaster is in an unloaded area. Move closer and try again.";
+    if (!block) return problem("Part of the coaster is in an unloaded area. Move closer to the track and try again.");
     if (!REPLACEABLE.has(block.typeId)) {
       const p = piece.pos;
-      return `Something is in the way at ${p.x} ${p.y} ${p.z} (${block.typeId.replace("minecraft:", "")}). Clear the space above the track.`;
+      const name = block.typeId.replace("minecraft:", "").replace(/_/g, " ");
+      return problem(
+        `A block is in the way of the coaster: ${name} at ${p.x} ${p.y} ${p.z} (marked). The coaster is built ${BASE_HEIGHT} blocks above the track, plus the height of any hills, so that space must be empty. Break the marked block and place the Station again.`,
+        [p],
+      );
     }
   }
 
