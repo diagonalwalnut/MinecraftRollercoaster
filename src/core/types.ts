@@ -6,7 +6,10 @@ export interface Pos {
 }
 
 /** What a ground layout block means for the ride. */
-export type TrackKind = "track" | "up" | "down" | "booster";
+export type TrackKind = "track" | "up" | "down" | "booster" | "loop";
+
+/** Rail surface sits this far above the bottom of a flat rail block. */
+export const RAIL_SURFACE = 0.125;
 
 export const posKey = (p: Pos): string => `${p.x},${p.y},${p.z}`;
 

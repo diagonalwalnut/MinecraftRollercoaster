@@ -46,6 +46,8 @@ const symbols = {
   track: (x, y) => x === 4 || x === 11 || ((y % 4 === 1) && x >= 3 && x <= 12),
   up: (x, y) => y >= 4 && y <= 11 && Math.abs(x - 7.5) <= (y - 3) * 0.6,
   down: (x, y) => y >= 4 && y <= 11 && Math.abs(x - 7.5) <= (12 - y) * 0.6,
+  // a ring, for a loop-de-loop
+  loop: (x, y) => Math.abs(Math.hypot(x - 7.5, y - 7.5) - 4.2) < 1.05,
   booster: (x, y) => {
     // two chevrons pointing up
     const c = (yy) => Math.abs(x - 7.5) <= 5 && Math.abs(yy - (8 - Math.abs(x - 7.5) * 0.8)) < 1.1;
@@ -103,6 +105,7 @@ const GROUND = {
   up: "Coaster Up",
   down: "Coaster Down",
   booster: "Coaster Booster",
+  loop: "Coaster Loop",
 };
 
 const plateGeometry = {
@@ -426,6 +429,87 @@ write(join(BP, "blocks/rail_slope.json"), {
   },
 });
 
+// Loop plates: a rail plate through the middle of the block, tilted in 22.5 degree steps.
+// rc:tilt t means the plate rises toward the south (rc:axis ns) or east (ew) end at t * 22.5 degrees.
+// Block geometry only takes cube rotations of -45..45 degrees, so plates within 45 degrees of
+// upright are drawn as an upright plate turned by (angle - 90) instead.
+// Signs follow the slope rules above: +a about x raises the south end, +a about z raises the east end.
+const loopGeo = (axis, t) => {
+  const angle = t * 22.5;
+  const upright = angle > 45 && angle < 135;
+  const a = upright ? angle - 90 : angle > 90 ? angle - 180 : angle;
+  const len = 16 / Math.cos((a * Math.PI) / 180);
+  const alongZ = axis === "ns";
+  // Faces whose texture shows rails running along the face's v axis ("rail_v") or u axis ("rail_u").
+  const face = (w, h, material_instance) => ({ uv: [0, 0], uv_size: [w, h], material_instance });
+  const edge = (w, h) => ({ uv: [0, 14], uv_size: [w, h] });
+  let cube;
+  if (!upright) {
+    const size = alongZ ? [16, 2, len] : [len, 2, 16];
+    cube = {
+      origin: [-size[0] / 2, 7, -size[2] / 2],
+      size,
+      uv: {
+        up: face(16, 16, alongZ ? "rail_v" : "rail_u"),
+        down: face(16, 16, alongZ ? "rail_v" : "rail_u"),
+        north: edge(16, 2),
+        south: edge(16, 2),
+        east: edge(16, 2),
+        west: edge(16, 2),
+      },
+    };
+  } else {
+    const size = alongZ ? [16, len, 2] : [2, len, 16];
+    cube = {
+      origin: [-size[0] / 2, 8 - len / 2, -size[2] / 2],
+      size,
+      uv: alongZ
+        ? { north: face(16, 16, "rail_v"), south: face(16, 16, "rail_v"), east: edge(2, 16), west: edge(2, 16), up: edge(16, 2), down: edge(16, 2) }
+        : { east: face(16, 16, "rail_v"), west: face(16, 16, "rail_v"), north: edge(2, 16), south: edge(2, 16), up: edge(2, 16), down: edge(2, 16) },
+    };
+  }
+  cube.pivot = [0, 8, 0];
+  cube.rotation = alongZ ? [a, 0, 0] : [0, 0, a];
+  return {
+    description: { identifier: `geometry.rc_loop_${axis}_${t}`, texture_width: 16, texture_height: 16 },
+    bones: [{ name: "root", pivot: [0, 0, 0], cubes: [cube] }],
+  };
+};
+const LOOP_AXES = ["ns", "ew"];
+const LOOP_TILTS = [0, 1, 2, 3, 4, 5, 6, 7];
+write(join(RP, "models/blocks/rc_loop.geo.json"), {
+  format_version: "1.12.0",
+  "minecraft:geometry": LOOP_AXES.flatMap((axis) => LOOP_TILTS.map((t) => loopGeo(axis, t))),
+});
+const loopMaterials = {
+  "*": { texture: "rc_rail_side", render_method: "alpha_test" },
+  rail_v: { texture: "rc_rail_ns", render_method: "alpha_test" },
+  rail_u: { texture: "rc_rail_ew", render_method: "alpha_test" },
+};
+write(join(BP, "blocks/rail_loop.json"), {
+  format_version: BLOCK_FORMAT,
+  "minecraft:block": {
+    description: {
+      identifier: "rc:rail_loop",
+      menu_category: { category: "none" },
+      states: { "rc:axis": LOOP_AXES, "rc:tilt": { values: { min: 0, max: 7 } } },
+    },
+    components: {
+      "minecraft:geometry": "geometry.rc_loop_ns_0",
+      "minecraft:material_instances": loopMaterials,
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": { origin: [-8, 0, -8], size: [16, 16, 16] },
+      ...commonBuilt,
+    },
+    permutations: LOOP_AXES.flatMap((axis) =>
+      LOOP_TILTS.map((t) => ({
+        condition: `q.block_state('rc:axis') == '${axis}' && q.block_state('rc:tilt') == ${t}`,
+        components: { "minecraft:geometry": `geometry.rc_loop_${axis}_${t}` },
+      })),
+    ),
+  },
+});
+
 // Support post
 const support = new Canvas(16, 16);
 support.fill([120, 120, 128]);
@@ -507,6 +591,8 @@ write(
     "rc:up": { sound: "metal" },
     "rc:down": { sound: "metal" },
     "rc:booster": { sound: "metal" },
+    "rc:loop": { sound: "metal" },
+    "rc:rail_loop": { sound: "metal" },
     "rc:station": { sound: "stone" },
     "rc:rail": { sound: "metal" },
     "rc:rail_slope": { sound: "metal" },
@@ -519,6 +605,11 @@ const cart = new Canvas(128, 64);
 cart.fill([176, 46, 38]);
 cart.fill([250, 200, 40], 0, 0, 128, 3);
 cart.fill([60, 60, 70], 0, 32, 128, 32);
+// Solid colour patches for the drawn rider (hidden-rider view): skin, shirt, hair, trousers.
+cart.fill([226, 172, 132], 112, 48, 4, 4);
+cart.fill([60, 120, 200], 116, 48, 4, 4);
+cart.fill([90, 60, 30], 120, 48, 4, 4);
+cart.fill([50, 50, 110], 124, 48, 4, 4);
 const ent = join(RP, "textures/entity/rc_cart.png");
 write(ent, cart.png());
 

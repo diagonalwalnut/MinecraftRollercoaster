@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "Roller Coasters (Behavior)",
-    "description": "Version 0.1.9. Lay out track, close the loop, add a Station, and ride. Requires the Roller Coasters resource pack.",
+    "description": "Version 0.2.0. Lay out track, close the loop, add a Station, and ride. Requires the Roller Coasters resource pack.",
     "uuid": "6e16222f-b2ba-42bb-91b2-7dcd54bab636",
     "version": [
       0,
-      1,
-      9
+      2,
+      0
     ],
     "min_engine_version": [
       1,
@@ -21,8 +21,8 @@
       "uuid": "16064611-875f-48b0-8f47-c5ad5b642c58",
       "version": [
         0,
-        1,
-        9
+        2,
+        0
       ]
     },
     {
@@ -32,8 +32,8 @@
       "entry": "scripts/main.js",
       "version": [
         0,
-        1,
-        9
+        2,
+        0
       ]
     }
   ],
@@ -46,8 +46,8 @@
       "uuid": "3bf8aee8-0a37-43d4-8f70-f1941aa03af5",
       "version": [
         0,
-        1,
-        9
+        2,
+        0
       ]
     }
   ]

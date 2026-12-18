@@ -16,6 +16,12 @@
   "rc:booster": {
     "sound": "metal"
   },
+  "rc:loop": {
+    "sound": "metal"
+  },
+  "rc:rail_loop": {
+    "sound": "metal"
+  },
   "rc:station": {
     "sound": "stone"
   },

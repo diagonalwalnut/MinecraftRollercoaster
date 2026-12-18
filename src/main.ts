@@ -1,8 +1,8 @@
-import { GameMode, ItemStack, Player, system, world } from "@minecraft/server";
+import { CommandPermissionLevel, GameMode, ItemStack, Player, system, world } from "@minecraft/server";
 import { STATION } from "./mc/ids";
 import { describeGround, groundKind, onGroundBroken, onGroundPlaced } from "./mc/layout";
 import { buildCoaster, coasterAt, coasterAtStation, setOnBuilt, tearDownCoaster } from "./mc/coaster";
-import { parkTrain, removeTrain, startTrains, useStation } from "./mc/train";
+import { cycleView, parkTrain, removeTrain, startTrains, useStation } from "./mc/train";
 import { markProblems, resolvePermutation, tell } from "./mc/util";
 
 world.afterEvents.playerPlaceBlock.subscribe((ev) => {
@@ -62,6 +62,11 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
   const now = system.currentTick;
   if ((lastUse.get(player.id) ?? -100) > now - 10) return;
   lastUse.set(player.id, now);
+  // Sneak + use switches how the ride looks (the upside-down options for loops).
+  if (player.isSneaking) {
+    cycleView(player);
+    return;
+  }
   const coaster = coasterAtStation(block.dimension, block.location);
   if (!coaster) {
     tell(player as Player, "This Station isn't connected to a coaster. Break it and place it next to a glowing loop.");
@@ -73,3 +78,20 @@ world.afterEvents.playerInteractWithBlock.subscribe((ev) => {
 // A new coaster gets its train parked at the Station straight away, so the cars are easy to find.
 setOnBuilt(parkTrain);
 startTrains();
+
+// /rc:rideview does the same as sneak + use on a Station: switch how the ride looks.
+system.beforeEvents.startup.subscribe((ev) => {
+  ev.customCommandRegistry.registerCommand(
+    {
+      name: "rc:rideview",
+      description: "Switch how coaster rides look on loops (normal, hidden rider, loop camera)",
+      permissionLevel: CommandPermissionLevel.Any,
+      cheatsRequired: false,
+    },
+    (origin) => {
+      const player = origin.sourceEntity;
+      if (player instanceof Player) system.run(() => cycleView(player));
+      return undefined;
+    },
+  );
+});

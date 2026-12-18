@@ -1,0 +1,159 @@
+{
+  "format_version": "1.21.60",
+  "minecraft:block": {
+    "description": {
+      "identifier": "rc:rail_loop",
+      "menu_category": {
+        "category": "none"
+      },
+      "states": {
+        "rc:axis": [
+          "ns",
+          "ew"
+        ],
+        "rc:tilt": {
+          "values": {
+            "min": 0,
+            "max": 7
+          }
+        }
+      }
+    },
+    "components": {
+      "minecraft:geometry": "geometry.rc_loop_ns_0",
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "rc_rail_side",
+          "render_method": "alpha_test"
+        },
+        "rail_v": {
+          "texture": "rc_rail_ns",
+          "render_method": "alpha_test"
+        },
+        "rail_u": {
+          "texture": "rc_rail_ew",
+          "render_method": "alpha_test"
+        }
+      },
+      "minecraft:collision_box": false,
+      "minecraft:selection_box": {
+        "origin": [
+          -8,
+          0,
+          -8
+        ],
+        "size": [
+          16,
+          16,
+          16
+        ]
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 0.5
+      },
+      "minecraft:destructible_by_explosion": {
+        "explosion_resistance": 6
+      },
+      "minecraft:light_dampening": 0,
+      "minecraft:loot": "loot_tables/empty.json"
+    },
+    "permutations": [
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 0",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_0"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 1",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_1"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 2",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_2"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 3",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_3"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 4",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_4"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 5",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_5"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 6",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_6"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ns' && q.block_state('rc:tilt') == 7",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ns_7"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 0",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_0"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 1",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_1"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 2",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_2"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 3",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_3"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 4",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_4"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 5",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_5"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 6",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_6"
+        }
+      },
+      {
+        "condition": "q.block_state('rc:axis') == 'ew' && q.block_state('rc:tilt') == 7",
+        "components": {
+          "minecraft:geometry": "geometry.rc_loop_ew_7"
+        }
+      }
+    ]
+  }
+}
