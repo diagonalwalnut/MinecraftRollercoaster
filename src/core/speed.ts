@@ -27,6 +27,9 @@ export function nextMultiplier(mult: number, kind: TrackKind): number {
       return clamp(mult + STEP, MIN_MULT, MAX_MULT);
     case "up":
       return clamp(mult - STEP, MIN_MULT, MAX_MULT);
+    case "loop":
+      // A loop keeps the speed it was entered with (the train slows near the top on its own).
+      return mult;
     default:
       if (Math.abs(mult - 1) <= FLAT_EASE) return 1;
       return mult > 1 ? mult - FLAT_EASE : mult + FLAT_EASE;
@@ -42,4 +45,12 @@ export function easeSpeed(speed: number, mult: number): number {
 /** Speed when the train must stop `remaining` blocks ahead (station braking). */
 export function brakingSpeed(speed: number, remaining: number): number {
   return Math.min(speed, Math.max(0.03, remaining * 0.08));
+}
+
+/** How much slower the train goes at the very top of a loop (0.35 = 35% slower). */
+export const LOOP_TOP_SLOWDOWN = 0.35;
+
+/** Speed factor inside a loop, from lift = height in the loop / loop height (0 bottom, 1 top). */
+export function loopFactor(lift: number): number {
+  return 1 - LOOP_TOP_SLOWDOWN * clamp(lift, 0, 1);
 }

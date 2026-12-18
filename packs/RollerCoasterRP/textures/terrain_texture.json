@@ -499,6 +499,105 @@
     "rc_booster_c15_glow": {
       "textures": "textures/blocks/rc/booster_c15_glow"
     },
+    "rc_loop_dark": {
+      "textures": "textures/blocks/rc/loop_dark"
+    },
+    "rc_loop_c0": {
+      "textures": "textures/blocks/rc/loop_c0"
+    },
+    "rc_loop_c0_glow": {
+      "textures": "textures/blocks/rc/loop_c0_glow"
+    },
+    "rc_loop_c1": {
+      "textures": "textures/blocks/rc/loop_c1"
+    },
+    "rc_loop_c1_glow": {
+      "textures": "textures/blocks/rc/loop_c1_glow"
+    },
+    "rc_loop_c2": {
+      "textures": "textures/blocks/rc/loop_c2"
+    },
+    "rc_loop_c2_glow": {
+      "textures": "textures/blocks/rc/loop_c2_glow"
+    },
+    "rc_loop_c3": {
+      "textures": "textures/blocks/rc/loop_c3"
+    },
+    "rc_loop_c3_glow": {
+      "textures": "textures/blocks/rc/loop_c3_glow"
+    },
+    "rc_loop_c4": {
+      "textures": "textures/blocks/rc/loop_c4"
+    },
+    "rc_loop_c4_glow": {
+      "textures": "textures/blocks/rc/loop_c4_glow"
+    },
+    "rc_loop_c5": {
+      "textures": "textures/blocks/rc/loop_c5"
+    },
+    "rc_loop_c5_glow": {
+      "textures": "textures/blocks/rc/loop_c5_glow"
+    },
+    "rc_loop_c6": {
+      "textures": "textures/blocks/rc/loop_c6"
+    },
+    "rc_loop_c6_glow": {
+      "textures": "textures/blocks/rc/loop_c6_glow"
+    },
+    "rc_loop_c7": {
+      "textures": "textures/blocks/rc/loop_c7"
+    },
+    "rc_loop_c7_glow": {
+      "textures": "textures/blocks/rc/loop_c7_glow"
+    },
+    "rc_loop_c8": {
+      "textures": "textures/blocks/rc/loop_c8"
+    },
+    "rc_loop_c8_glow": {
+      "textures": "textures/blocks/rc/loop_c8_glow"
+    },
+    "rc_loop_c9": {
+      "textures": "textures/blocks/rc/loop_c9"
+    },
+    "rc_loop_c9_glow": {
+      "textures": "textures/blocks/rc/loop_c9_glow"
+    },
+    "rc_loop_c10": {
+      "textures": "textures/blocks/rc/loop_c10"
+    },
+    "rc_loop_c10_glow": {
+      "textures": "textures/blocks/rc/loop_c10_glow"
+    },
+    "rc_loop_c11": {
+      "textures": "textures/blocks/rc/loop_c11"
+    },
+    "rc_loop_c11_glow": {
+      "textures": "textures/blocks/rc/loop_c11_glow"
+    },
+    "rc_loop_c12": {
+      "textures": "textures/blocks/rc/loop_c12"
+    },
+    "rc_loop_c12_glow": {
+      "textures": "textures/blocks/rc/loop_c12_glow"
+    },
+    "rc_loop_c13": {
+      "textures": "textures/blocks/rc/loop_c13"
+    },
+    "rc_loop_c13_glow": {
+      "textures": "textures/blocks/rc/loop_c13_glow"
+    },
+    "rc_loop_c14": {
+      "textures": "textures/blocks/rc/loop_c14"
+    },
+    "rc_loop_c14_glow": {
+      "textures": "textures/blocks/rc/loop_c14_glow"
+    },
+    "rc_loop_c15": {
+      "textures": "textures/blocks/rc/loop_c15"
+    },
+    "rc_loop_c15_glow": {
+      "textures": "textures/blocks/rc/loop_c15_glow"
+    },
     "rc_rail_side": {
       "textures": "textures/blocks/rc/rail_side"
     },

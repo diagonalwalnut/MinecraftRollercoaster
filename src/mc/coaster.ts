@@ -1,10 +1,10 @@
 import { Dimension, Player, system, world } from "@minecraft/server";
 import { BASE_HEIGHT, Course, CourseError, Piece, compileCourse } from "../core/course";
 import { Pos, TrackKind, keyPos, posKey } from "../core/types";
-import { GROUND_BLOCKS, OAK_FENCE, OAK_PLANKS, OAK_SLAB, SLAB_HALF, RAIL, RAIL_SLOPE, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, SUPPORT } from "./ids";
+import { GROUND_BLOCKS, OAK_FENCE, OAK_PLANKS, OAK_SLAB, SLAB_HALF, RAIL, RAIL_LOOP, RAIL_SLOPE, STATE_AXIS, STATE_BOOSTER, STATE_DIR, STATE_SHAPE, STATE_TILT, SUPPORT } from "./ids";
 import { layoutFor, redraw } from "./layout";
 import { deleteJson, loadJson, saveJson } from "./storage";
-import { blockAt, centre, resolvePermutation, tell } from "./util";
+import { blockAt, centre, markProblems, resolvePermutation, tell } from "./util";
 
 /** A built coaster, as saved in the world. */
 export interface CoasterRecord {
@@ -91,6 +91,8 @@ function piecePermutation(piece: Piece) {
       return resolvePermutation(RAIL, { [STATE_SHAPE]: piece.shape, [STATE_BOOSTER]: !!piece.booster });
     case "slope":
       return resolvePermutation(RAIL_SLOPE, { [STATE_DIR]: piece.shape });
+    case "loop":
+      return resolvePermutation(RAIL_LOOP, { [STATE_AXIS]: piece.shape, [STATE_TILT]: piece.tilt ?? 0 });
     case "support":
       if (piece.shape === "deck") return resolvePermutation(OAK_SLAB, { [SLAB_HALF]: "top" });
       return resolvePermutation(piece.shape === "cap" ? OAK_PLANKS : OAK_FENCE);
@@ -170,6 +172,7 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): Bui
   for (const piece of course.pieces) {
     const block = blockAt(dim, piece.pos);
     if (!block) return problem("Part of the coaster is in an unloaded area. Move closer to the track and try again.");
+    if (piece.optional) continue;
     if (!REPLACEABLE.has(block.typeId)) {
       const p = piece.pos;
       const name = block.typeId.replace("minecraft:", "").replace(/_/g, " ");
@@ -200,6 +203,8 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): Bui
         for (const piece of course.pieces) {
           const block = blockAt(dim, piece.pos);
           if (!block) continue;
+          // Optional pieces (posts beside a loop) give way to whatever is already there.
+          if (piece.optional && !REPLACEABLE.has(block.typeId)) continue;
           if (block.typeId !== "minecraft:air") {
             record.replaced.push([posKey(piece.pos), block.typeId, block.permutation.getAllStates()]);
           }
@@ -220,6 +225,10 @@ export function buildCoaster(dim: Dimension, station: Pos, player?: Player): Bui
         saveIndex();
         dim.playSound("random.levelup", centre(station), { pitch: 0.8 });
         tell(player, "Coaster built! Climb into a car (use it) or use the Station to ride.");
+        for (const w of course.warnings) {
+          tell(player, `§e${w.message}`);
+          markProblems(dim, w.at);
+        }
         onBuilt?.(built);
       } finally {
         busy = false;
@@ -237,7 +246,7 @@ export function tearDownCoaster(dim: Dimension, coaster: Coaster, player?: Playe
   deleteJson(`rc:coaster:${record.id}`);
   saveIndex();
   const replaced = new Map(record.replaced.map(([k, t, s]) => [k, { t, s }]));
-  const ours = new Set([RAIL, RAIL_SLOPE, SUPPORT, OAK_PLANKS, OAK_FENCE, OAK_SLAB]);
+  const ours = new Set([RAIL, RAIL_SLOPE, RAIL_LOOP, SUPPORT, OAK_PLANKS, OAK_FENCE, OAK_SLAB]);
   system.runJob(
     (function* () {
       for (const key of record.placed) {

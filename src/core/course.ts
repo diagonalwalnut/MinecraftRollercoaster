@@ -1,4 +1,7 @@
-import { Pos, TrackKind, isLevelAdjacent, keyPos } from "./types";
+import { MIN_LOOP_BLOCKS, loopCells, loopHeight, loopPath, loopRadius } from "./loop";
+import { Pos, RAIL_SURFACE, TrackKind, isLevelAdjacent, keyPos } from "./types";
+
+export { RAIL_SURFACE };
 
 /**
  * Turns a closed ground loop into a 3D course: where each built piece goes and the
@@ -38,14 +41,21 @@ export interface CourseCell {
   hOut: number;
 }
 
-export type PieceType = "straight" | "corner" | "slope" | "support";
+export type PieceType = "straight" | "corner" | "slope" | "support" | "loop";
 
 export interface Piece {
   pos: Pos;
   type: PieceType;
-  /** straight: axis "ns"/"ew"; corner: the two open sides e.g. "ne"; slope: rising toward. */
+  /**
+   * straight: axis "ns"/"ew"; corner: the two open sides e.g. "ne"; slope: rising toward;
+   * loop: the axis the loop runs along, "ns"/"ew".
+   */
   shape: string;
   booster?: boolean;
+  /** loop: plate tilt in 22.5 degree steps (0..7), rising toward the south (ns) or east (ew) end. */
+  tilt?: number;
+  /** Left out (instead of refusing the build) when something is already there. */
+  optional?: boolean;
 }
 
 export interface PathPoint {
@@ -56,6 +66,29 @@ export interface PathPoint {
   s: number;
   /** Index of the course cell this point belongs to. */
   cell: number;
+  /** On the circle of loop number `loop` (index into Course.loops). */
+  loop?: number;
+  /** Inside a loop: height in the loop / loop height (0 bottom, 1 top). */
+  lift?: number;
+}
+
+/** A built loop-de-loop. */
+export interface LoopInfo {
+  /** First course cell of the Loop block row, and how many blocks it has. */
+  start: number;
+  len: number;
+  dir: Dir;
+  /** The side the loop steps over to (the rider's right). */
+  right: Dir;
+  radius: number;
+  /** Middle of the circle, in world coordinates. */
+  centre: { x: number; y: number; z: number };
+}
+
+/** Something that built, but not quite as laid out. */
+export interface CourseWarning {
+  message: string;
+  at: Pos[];
 }
 
 export interface Course {
@@ -63,6 +96,8 @@ export interface Course {
   pieces: Piece[];
   path: PathPoint[];
   length: number;
+  loops: LoopInfo[];
+  warnings: CourseWarning[];
 }
 
 /** A problem with the track. `at` lists the blocks to mark for the player. */
@@ -154,8 +189,63 @@ export function compileCourse(loopKeys: string[], kinds: TrackKind[], station: P
   }
 
   const base = pos[0].y;
+  const warnings: CourseWarning[] = [];
+  const loops = findLoops(cells, base, warnings);
   checkCrossings(cells, base);
-  return { cells, pieces: buildPieces(cells, base), ...buildPath(cells, base) };
+  const pieces = buildPieces(cells, base, loops);
+  return { cells, pieces, ...buildPath(cells, base, loops), loops, warnings };
+}
+
+const RIGHT_OF: Record<Dir, Dir> = { n: "e", e: "s", s: "w", w: "n" };
+
+/**
+ * Rows of Loop blocks become loops. A row shorter than MIN_LOOP_BLOCKS is built as plain track
+ * with a warning. Loop blocks must run in a straight line.
+ */
+function findLoops(cells: CourseCell[], base: number, warnings: CourseWarning[]): LoopInfo[] {
+  const loops: LoopInfo[] = [];
+  const n = cells.length;
+  for (let i = 0; i < n; i++) {
+    if (cells[i].kind !== "loop" || (i > 0 && cells[i - 1].kind === "loop")) continue;
+    let j = i;
+    while (j < n && cells[j].kind === "loop") j++;
+    const run = cells.slice(i, j);
+    const len = run.length;
+    if (len < MIN_LOOP_BLOCKS) {
+      for (const c of run) c.kind = "track";
+      warnings.push({
+        message: `The marked row of ${plural(len, "Loop block")} is too short for a loop, so it was built as plain track. A loop needs at least ${MIN_LOOP_BLOCKS} Loop blocks in a straight line. Add ${plural(MIN_LOOP_BLOCKS - len, "more")} and rebuild to get the loop.`,
+        at: run.map((c) => c.pos),
+      });
+      continue;
+    }
+    const dir = run[0].inDir;
+    const bent = run.find((c) => c.inDir !== dir || c.outDir !== dir);
+    if (bent) {
+      const p = bent.pos;
+      throw new CourseError(
+        `The marked Loop block (at ${p.x} ${p.y} ${p.z}) is on a corner or the row bends there. All the Loop blocks of one loop must be in a straight line, and the track has to carry on straight after the last one. Straighten the row, or swap the marked block for plain Track.`,
+        [p],
+      );
+    }
+    const right = RIGHT_OF[dir];
+    const d = DIR_VEC[dir];
+    const r = DIR_VEC[right];
+    const R = loopRadius(len);
+    const surface = base + BASE_HEIGHT + RAIL_SURFACE + run[0].hIn;
+    const ex = run[0].pos.x + 0.5 - d.dx * 0.5;
+    const ez = run[0].pos.z + 0.5 - d.dz * 0.5;
+    loops.push({
+      start: i,
+      len,
+      dir,
+      right,
+      radius: R,
+      centre: { x: ex + d.dx * (len / 2) + r.dx * 0.5, y: surface + R, z: ez + d.dz * (len / 2) + r.dz * 0.5 },
+    });
+    i = j - 1;
+  }
+  return loops;
 }
 
 /** Bottom of the rail block for a cell. */
@@ -194,14 +284,16 @@ function checkCrossings(cells: CourseCell[], base: number): void {
 
 const OPPOSITE: Record<Dir, Dir> = { n: "s", s: "n", e: "w", w: "e" };
 
-function buildPieces(cells: CourseCell[], base: number): Piece[] {
+function buildPieces(cells: CourseCell[], base: number, loops: LoopInfo[]): Piece[] {
   const pieces: Piece[] = [];
   const cols = columns(cells);
   for (const c of cells) {
     const railY = railBottom(c, base);
     const at = { x: c.pos.x, y: railY, z: c.pos.z };
     const booster = c.kind === "booster";
-    if (c.kind === "up") pieces.push({ pos: at, type: "slope", shape: c.outDir });
+    if (c.kind === "loop") {
+      // The loop's own rails are added below; this cell only gets its supports here.
+    } else if (c.kind === "up") pieces.push({ pos: at, type: "slope", shape: c.outDir });
     else if (c.kind === "down") pieces.push({ pos: at, type: "slope", shape: OPPOSITE[c.outDir] });
     else if (c.inDir === c.outDir) {
       pieces.push({ pos: at, type: "straight", shape: c.inDir === "n" || c.inDir === "s" ? "ns" : "ew", booster });
@@ -225,7 +317,86 @@ function buildPieces(cells: CourseCell[], base: number): Piece[] {
       pieces.push({ pos: { x: c.pos.x, y, z: c.pos.z }, type: "support", shape: y === railY - 1 ? "cap" : "post" });
     }
   }
+  for (const loop of loops) pieces.push(...loopPieces(cells, base, loop));
+  return dedupe(pieces, cells);
+}
+
+const AXIS: Record<Dir, string> = { n: "ns", s: "ns", e: "ew", w: "ew" };
+
+/** Which loop built a piece, for error messages. */
+const loopOf = new WeakMap<Piece, LoopInfo>();
+
+function loopPieces(cells: CourseCell[], base: number, loop: LoopInfo): Piece[] {
+  const pieces: Piece[] = [];
+  const r = DIR_VEC[loop.right];
+  const positive = loop.dir === "s" || loop.dir === "e";
+  for (const lc of loopCells(loop.len)) {
+    const cell = cells[loop.start + lc.u];
+    const railY = railBottom(cell, base);
+    const pos = { x: cell.pos.x + r.dx * lc.lane, y: railY + lc.row, z: cell.pos.z + r.dz * lc.lane };
+    switch (lc.kind) {
+      case "flat":
+        pieces.push({ pos, type: "straight", shape: AXIS[loop.dir] });
+        break;
+      case "jogOut":
+        // Came in from behind, leaves toward the row (the rider's left).
+        pieces.push({ pos, type: "corner", shape: normaliseCorner(OPPOSITE[loop.dir], OPPOSITE[loop.right]) });
+        break;
+      case "jogIn":
+        // Came in from the right-hand lane, leaves straight ahead.
+        pieces.push({ pos, type: "corner", shape: normaliseCorner(loop.right, loop.dir) });
+        break;
+      case "plate": {
+        const tilt = positive ? lc.tilt! : (8 - lc.tilt!) % 8;
+        pieces.push({ pos, type: "loop", shape: AXIS[loop.dir], tilt });
+        break;
+      }
+    }
+    // Posts under the side lane's bottom rails, from the ground up (the row's own posts are
+    // already there). Left out where something is in the way.
+    if (lc.lane === 1 && lc.row === 0) {
+      for (let y = cell.pos.y + 1; y < railY; y++) {
+        pieces.push({
+          pos: { x: pos.x, y, z: pos.z },
+          type: "support",
+          shape: y === railY - 1 ? "cap" : "post",
+          optional: true,
+        });
+      }
+    }
+  }
+  for (const piece of pieces) loopOf.set(piece, loop);
   return pieces;
+}
+
+/** Two pieces in one block: an optional one gives way, otherwise the layout can't be built. */
+function dedupe(pieces: Piece[], cells: CourseCell[]): Piece[] {
+  const at = new Map<string, Piece>();
+  const k = (p: Pos) => `${p.x},${p.y},${p.z}`;
+  for (const piece of pieces) {
+    const key = k(piece.pos);
+    const other = at.get(key);
+    if (!other) {
+      at.set(key, piece);
+      continue;
+    }
+    if (piece.optional) continue;
+    if (other.optional) {
+      at.set(key, piece);
+      continue;
+    }
+    // Point the player at the loop that wants this space.
+    const loop = loopOf.get(piece) ?? loopOf.get(other);
+    if (loop) {
+      const first = cells[loop.start].pos;
+      throw new CourseError(
+        `The loop that starts at ${first.x} ${first.y} ${first.z} doesn't have room. A loop of ${loop.len} blocks needs the space above its row and one block to the right of it (seen riding in), up to ${loopHeight(loop.len) + 1} blocks above the track, and another part of this track is in the way at ${piece.pos.x} ${piece.pos.y} ${piece.pos.z} (marked). Move the loop or the other track.`,
+        [first, piece.pos],
+      );
+    }
+    throw new CourseError(`Two parts of the track would be built in the same place, at ${piece.pos.x} ${piece.pos.y} ${piece.pos.z} (marked).`, [piece.pos]);
+  }
+  return [...at.values()];
 }
 
 /** Corners are named by their two open sides in clockwise order: ne, es, sw, wn. */
@@ -237,13 +408,34 @@ function normaliseCorner(a: Dir, b: Dir): string {
   return "wn";
 }
 
-/** Rail surface sits this far above the bottom of the rail block. */
-export const RAIL_SURFACE = 0.125;
 const ARC_STEPS = 6;
 
-function buildPath(cells: CourseCell[], base: number): { path: PathPoint[]; length: number } {
-  const pts: { x: number; y: number; z: number; cell: number }[] = [];
+function buildPath(cells: CourseCell[], base: number, loops: LoopInfo[]): { path: PathPoint[]; length: number } {
+  const pts: { x: number; y: number; z: number; cell: number; loop?: number; lift?: number }[] = [];
+  const loopAt = new Map(loops.map((l, li) => [l.start, li]));
+  let skipUntil = -1;
   cells.forEach((c, i) => {
+    if (i < skipUntil) return;
+    const li = loopAt.get(i);
+    if (li !== undefined) {
+      const loop = loops[li];
+      skipUntil = i + loop.len;
+      const d = DIR_VEC[loop.dir];
+      const r = DIR_VEC[loop.right];
+      const ex = c.pos.x + 0.5 - d.dx * 0.5;
+      const ez = c.pos.z + 0.5 - d.dz * 0.5;
+      const y0 = base + BASE_HEIGHT + RAIL_SURFACE + c.hIn;
+      for (const p of loopPath(loop.len)) {
+        pts.push({
+          x: ex + d.dx * p.u + r.dx * p.w,
+          y: y0 + p.y,
+          z: ez + d.dz * p.u + r.dz * p.w,
+          cell: i + Math.min(loop.len - 1, Math.max(0, Math.floor(p.u))),
+          ...(p.circle ? { loop: li, lift: p.y / (2 * loop.radius) } : {}),
+        });
+      }
+      return;
+    }
     const cx = c.pos.x + 0.5;
     const cz = c.pos.z + 0.5;
     const baseY = base + BASE_HEIGHT + RAIL_SURFACE;
@@ -291,9 +483,13 @@ export interface PathSample {
   z: number;
   /** Degrees, Minecraft convention: 0 = south (+z), 90 = west (-x). */
   yaw: number;
-  /** Degrees, positive = nose down (Minecraft convention). */
+  /** Degrees, positive = nose down (Minecraft convention). In a loop it goes all the way round (-180..180). */
   pitch: number;
   cell: number;
+  /** Index into Course.loops while on a loop's circle. */
+  loop?: number;
+  /** Inside a loop: height in the loop / loop height (0 bottom, 1 top). Otherwise 0. */
+  lift: number;
 }
 
 /** Position and facing at distance s along the course (wraps around the loop). */
@@ -315,13 +511,34 @@ export function sampleCourse(course: Course, s: number): PathSample {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const dz = b.z - a.z;
+  const x = a.x + dx * t;
+  const y = a.y + dy * t;
+  const z = a.z + dz * t;
+  if (a.loop !== undefined) {
+    // On a loop the cart keeps facing along the row and its pitch goes all the way round, so at
+    // the top it is upside down rather than turned around.
+    const v = DIR_VEC[course.loops[a.loop].dir];
+    const along = dx * v.dx + dz * v.dz;
+    const lift = (a.lift ?? 0) + ((b.loop !== undefined ? (b.lift ?? 0) : 0) - (a.lift ?? 0)) * t;
+    return {
+      x,
+      y,
+      z,
+      yaw: (Math.atan2(-v.dx, v.dz) * 180) / Math.PI,
+      pitch: (-Math.atan2(dy, along) * 180) / Math.PI,
+      cell: a.cell,
+      loop: a.loop,
+      lift,
+    };
+  }
   const horiz = Math.hypot(dx, dz);
   return {
-    x: a.x + dx * t,
-    y: a.y + dy * t,
-    z: a.z + dz * t,
+    x,
+    y,
+    z,
     yaw: (Math.atan2(-dx, dz) * 180) / Math.PI,
     pitch: (-Math.atan2(dy, horiz) * 180) / Math.PI,
     cell: a.cell,
+    lift: 0,
   };
 }

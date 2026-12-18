@@ -2,12 +2,12 @@
   "format_version": 2,
   "header": {
     "name": "Roller Coasters (Resources)",
-    "description": "Version 0.1.9. Textures, models and sounds for the Roller Coasters add-on.",
+    "description": "Version 0.2.0. Textures, models and sounds for the Roller Coasters add-on.",
     "uuid": "3bf8aee8-0a37-43d4-8f70-f1941aa03af5",
     "version": [
       0,
-      1,
-      9
+      2,
+      0
     ],
     "min_engine_version": [
       1,
@@ -21,8 +21,8 @@
       "uuid": "d2d0369b-3a63-4589-a34c-be02e1ecb052",
       "version": [
         0,
-        1,
-        9
+        2,
+        0
       ]
     }
   ]
